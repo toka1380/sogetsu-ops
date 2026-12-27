@@ -1,0 +1,2319 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>深夜のネカフェ — 蒼月 — | SOGETSU OPS v0.7</title>
+  <meta name="description" content="深夜のネットカフェ「蒼月」を監視する3D異変探しホラーゲーム。AM 0:00〜5:00（約3分・ブラウザ対応・PC/スマホ両対応）。" />
+  <meta name="theme-color" content="#020406" />
+  <meta property="og:type" content="website" />
+  <meta property="og:title" content="深夜のネカフェ — 蒼月 — | SOGETSU OPS v0.7" />
+  <meta property="og:description" content="深夜のネットカフェを監視する3D異変探しホラー。肉眼では見えない暗視限定の異変を暴き、AM 5:00 まで生き残れ（約3分）。" />
+  <meta property="og:locale" content="ja_JP" />
+  <meta name="twitter:card" content="summary" />
+  <meta name="twitter:title" content="深夜のネカフェ — 蒼月 — | SOGETSU OPS v0.7" />
+  <meta name="twitter:description" content="深夜のネットカフェを監視する3D異変探しホラー（約3分・ブラウザ版）。" />
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2210%22%20fill%3D%22%2304080e%22%2F%3E%3Crect%20x%3D%226%22%20y%3D%226%22%20width%3D%2252%22%20height%3D%2252%22%20rx%3D%226%22%20fill%3D%22none%22%20stroke%3D%22%235ce1ff%22%20stroke-width%3D%223%22%20opacity%3D%220.65%22%2F%3E%3Ccircle%20cx%3D%2232%22%20cy%3D%2232%22%20r%3D%2214%22%20fill%3D%22%23ff4558%22%2F%3E%3C%2Fsvg%3E" />
+  <style>
+    :root { --cyan:#5ce1ff; --green:#69f0ae; --amber:#ffbe55; --red:#ff4558; --nv:#84ffb5; --text:#d7eef5; --dim:rgba(164,212,228,.68); }
+    * { box-sizing:border-box; user-select:none; -webkit-tap-highlight-color:transparent; }
+    html,body { margin:0; width:100%; height:100%; overflow:hidden; background:#020406; color:var(--text); font-family:"Courier New",Consolas,"Hiragino Sans","Yu Gothic","Meiryo",monospace; }
+    #wrap { position:relative; width:100vw; height:100vh; height:100dvh; overflow:hidden; background:#010204; }
+    #gl-canvas { display:block; width:100%; height:100%; cursor:crosshair; touch-action:none; transition:filter .15s ease; }
+    #wrap:not(.nv) #gl-canvas { filter:contrast(1.06) saturate(0.88) brightness(0.98); }
+    #wrap.nv #gl-canvas { filter:grayscale(1) sepia(1) hue-rotate(74deg) saturate(2.2) brightness(1.26) contrast(1.22); }
+    #flicker { pointer-events:none; position:absolute; inset:0; z-index:9; background:#02060c; opacity:0; }
+    #red-flash { pointer-events:none; position:absolute; inset:0; z-index:13; background:rgba(255,20,40,.42); opacity:0; transition:opacity .12s; }
+    #nv-overlay { pointer-events:none; position:absolute; inset:0; z-index:12; opacity:0; transition:opacity .15s; background:radial-gradient(ellipse at center,rgba(40,255,120,.05) 0%,rgba(6,42,18,.28) 68%,rgba(0,12,4,.72) 100%); }
+    #wrap.nv #nv-overlay { opacity:1; }
+    #nv-overlay::before { content:""; position:absolute; top:50%; left:50%; width:34px; height:34px; transform:translate(-50%,-50%); border:1px solid rgba(110,255,165,.42); border-radius:50%; }
+    #nv-overlay::after { content:"NV-SCAN ACTIVE"; position:absolute; top:74px; left:24px; font-size:10px; letter-spacing:.2em; color:rgba(130,255,175,.85); text-shadow:0 0 8px rgba(80,255,140,.6); }
+    .vignette { pointer-events:none; position:absolute; inset:0; z-index:10; background:radial-gradient(ellipse at center,rgba(0,0,0,0) 46%,rgba(0,0,0,.58) 84%,rgba(0,0,0,.92) 100%); box-shadow:inset 0 0 80px rgba(0,18,28,.85); }
+    .scanlines { pointer-events:none; position:absolute; inset:0; z-index:11; opacity:.32; background:repeating-linear-gradient(to bottom,rgba(0,0,0,0) 0px,rgba(0,0,0,0) 2px,rgba(0,0,0,.44) 3px,rgba(0,0,0,.44) 4px); }
+    #wrap.nv .scanlines { opacity:.46; }
+    #static-cv { pointer-events:none; position:absolute; inset:0; width:100%; height:100%; z-index:15; opacity:0; mix-blend-mode:screen; }
+    .corner { pointer-events:none; position:absolute; width:26px; height:26px; z-index:16; border:0 solid rgba(92,225,255,.55); }
+    #wrap.nv .corner { border-color:rgba(105,255,158,.72); }
+    .tl { top:12px; left:12px; border-top-width:2px; border-left-width:2px; }
+    .tr { top:12px; right:12px; border-top-width:2px; border-right-width:2px; }
+    .bl { bottom:156px; left:12px; border-bottom-width:2px; border-left-width:2px; }
+    .br { bottom:156px; right:12px; border-bottom-width:2px; border-right-width:2px; }
+
+    .osd { pointer-events:none; position:absolute; top:max(14px,env(safe-area-inset-top)); left:22px; right:22px; z-index:20; display:flex; justify-content:space-between; gap:10px; text-shadow:0 0 8px rgba(92,225,255,.5),0 1px 2px #000; font-size:13px; letter-spacing:.07em; }
+    .rec-row { display:flex; align-items:center; gap:7px; font-weight:700; }
+    .dot { width:9px; height:9px; border-radius:50%; background:var(--red); box-shadow:0 0 10px var(--red); animation:blink 1.1s steps(2,start) infinite; }
+    @keyframes blink { 0%,49%{opacity:1} 50%,100%{opacity:.2} }
+    @keyframes nvPulse { 0%,100%{box-shadow:0 0 0 rgba(105,240,174,0);border-color:rgba(105,240,174,.45)} 50%{box-shadow:0 0 14px rgba(105,255,165,.55);border-color:#98ffc2} }
+    .cam-name { font-size:18px; font-weight:700; color:#eefaff; margin-top:2px; }
+    .sub { font-size:11px; color:var(--dim); margin-top:2px; }
+    .osd-r { text-align:right; }
+    .clock { font-size:19px; font-weight:700; color:var(--cyan); font-variant-numeric:tabular-nums; }
+    .shift-bar { width:146px; height:4px; background:rgba(92,225,255,.2); margin:3px 0 3px auto; overflow:hidden; }
+    .shift-fill { height:100%; width:0%; background:var(--cyan); }
+    .anom-ok { color:var(--green); font-weight:700; }
+    .anom-warn { color:var(--amber); font-weight:700; }
+    .anom-danger { color:var(--red); font-weight:700; animation:blink .6s steps(2,start) infinite; }
+
+    #toast { pointer-events:none; position:absolute; top:76px; left:50%; transform:translateX(-50%); z-index:26; padding:7px 18px; border:1px solid var(--cyan); background:rgba(2,10,16,.9); color:var(--cyan); font-size:13px; font-weight:700; letter-spacing:.1em; opacity:0; transition:opacity .15s; white-space:nowrap; max-width:92vw; text-align:center; overflow:hidden; text-overflow:ellipsis; }
+    #toast.show { opacity:1; }
+    #toast.ok { border-color:var(--green); color:var(--green); }
+    #toast.err { border-color:var(--red); color:#ff808e; background:rgba(44,6,12,.92); }
+    #toast.warn { border-color:var(--amber); color:var(--amber); }
+    #fail-banner { pointer-events:none; position:absolute; top:116px; left:50%; transform:translateX(-50%); z-index:27; padding:7px 18px; border:1px solid var(--red); background:rgba(52,6,12,.94); color:#ff9ea8; font-size:13px; font-weight:700; letter-spacing:.08em; display:none; white-space:nowrap; box-shadow:0 0 18px rgba(255,40,60,.45); animation:blink .9s steps(2,start) infinite; }
+    #fail-banner.show { display:block; }
+    #danger-pulse { pointer-events:none; position:absolute; inset:0; z-index:14; opacity:0; background:radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(195,12,28,.48) 100%); transition:opacity .15s; }
+    #wrap.danger-max #danger-pulse { animation:dangerBeat 1s ease-in-out infinite; }
+    @keyframes dangerBeat { 0%,100%{opacity:.22} 50%{opacity:.85} }
+
+    .bar { position:absolute; left:0; right:0; bottom:0; z-index:25; padding:8px 12px max(11px,env(safe-area-inset-bottom)); background:linear-gradient(to top,rgba(2,6,9,.97) 72%,rgba(2,6,9,0)); display:flex; flex-direction:column; gap:6px; align-items:center; }
+    .row-btns { display:flex; flex-wrap:wrap; justify-content:center; gap:6px; width:100%; max-width:960px; align-items:center; }
+    .tool-row { width:100%; max-width:960px; display:flex; align-items:center; justify-content:center; gap:8px; flex-wrap:wrap; }
+    button { touch-action:manipulation; }
+    .nv-btn { border:1px solid rgba(105,240,174,.45); background:rgba(8,26,18,.86); color:#c8ffe2; padding:6px 12px; min-height:34px; font:inherit; font-size:11px; font-weight:700; cursor:pointer; display:flex; align-items:center; gap:6px; letter-spacing:.06em; }
+    .nv-btn .nk { border:1px solid rgba(105,240,174,.55); padding:0 4px; font-size:10px; color:var(--green); }
+    .nv-btn.active { background:rgba(20,76,46,.95); border-color:var(--green); color:#effff5; box-shadow:0 0 12px rgba(105,240,174,.4); }
+    .nv-btn.hint-glow:not(.active):not(.hot) { animation:nvPulse 1.3s ease-in-out infinite; }
+    .nv-btn.hot { border-color:var(--red); color:#ffb3bc; background:rgba(48,10,16,.88); }
+    .nv-btn:disabled { opacity:.42; cursor:not-allowed; animation:none; }
+    .temp-wrap { display:flex; align-items:center; gap:7px; font-size:11px; color:var(--dim); min-width:170px; }
+    .temp-bar { flex:1; height:7px; border:1px solid rgba(105,240,174,.35); background:rgba(4,12,10,.8); overflow:hidden; min-width:84px; }
+    #nv-fill { height:100%; width:0%; background:var(--green); transition:background .15s; }
+    #nv-pct { min-width:44px; text-align:right; font-variant-numeric:tabular-nums; color:#d7eef5; font-size:11px; }
+    .mute-btn { border:1px solid rgba(92,225,255,.35); background:rgba(6,16,24,.84); color:var(--cyan); padding:6px 10px; min-height:34px; font:inherit; font-size:11px; font-weight:700; cursor:pointer; letter-spacing:.05em; }
+    .mute-btn.muted { border-color:rgba(255,190,85,.45); color:var(--amber); }
+
+    .rep-btn { border:1px solid rgba(255,190,85,.42); background:rgba(28,18,6,.84); color:#ffe6b3; padding:8px 10px; min-width:116px; min-height:36px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; gap:6px; letter-spacing:.03em; }
+    .rep-btn:hover:not(:disabled) { border-color:var(--amber); background:rgba(52,32,8,.92); }
+    .rep-btn .rk { border:1px solid rgba(255,190,85,.55); padding:1px 5px; font-size:10px; color:var(--amber); flex-shrink:0; }
+    .rep-btn.nv-rep { border-color:rgba(132,255,181,.52); background:rgba(8,30,18,.88); color:#d8ffea; }
+    .rep-btn.nv-rep .rk { border-color:rgba(132,255,181,.65); color:var(--nv); }
+    .rep-btn.nv-rep:hover:not(:disabled) { border-color:var(--nv); background:rgba(16,56,32,.95); }
+    .rep-btn:disabled,.cam-btn:disabled { opacity:.38; cursor:not-allowed; }
+    .cam-btn { border:1px solid rgba(92,225,255,.3); background:rgba(5,12,18,.86); color:var(--text); padding:6px 10px; min-width:114px; min-height:38px; font:inherit; font-size:12px; cursor:pointer; display:flex; align-items:center; gap:7px; text-align:left; }
+    .cam-btn:hover:not(:disabled) { border-color:var(--cyan); background:rgba(14,34,46,.9); }
+    .cam-btn .k { display:inline-grid; place-items:center; width:19px; height:19px; border:1px solid rgba(92,225,255,.5); color:var(--cyan); font-weight:700; font-size:11px; flex-shrink:0; }
+    .cam-btn.active { border-color:var(--green); background:rgba(11,38,30,.92); color:#eafff5; box-shadow:0 0 12px rgba(105,240,174,.28); }
+    .cam-btn.active .k { border-color:var(--green); color:var(--green); background:rgba(105,240,174,.18); }
+    .hint { font-size:10px; color:rgba(168,210,224,.6); text-align:center; }
+
+    .overlay { position:absolute; inset:0; z-index:40; display:flex; align-items:center; justify-content:center; padding:14px; background:rgba(1,3,6,.88); transition:opacity .26s; }
+    #codex { z-index:50; }
+    .overlay.hidden { opacity:0; pointer-events:none; }
+    .card { width:100%; max-width:520px; max-height:92vh; overflow-y:auto; padding:24px 22px; border:1px solid rgba(92,225,255,.45); background:rgba(4,10,15,.96); text-align:center; box-shadow:0 0 36px rgba(0,180,255,.12); }
+    .card.over { border-color:rgba(255,69,88,.68); box-shadow:0 0 36px rgba(255,40,60,.18); }
+    .card.clear { border-color:rgba(105,240,174,.68); box-shadow:0 0 36px rgba(105,240,174,.16); }
+    .card.secret { border-color:rgba(190,140,255,.72); box-shadow:0 0 36px rgba(155,95,255,.2); }
+    .card.codex-card { max-width:660px; text-align:left; }
+    .sys { font-size:11px; letter-spacing:.2em; color:var(--cyan); margin-bottom:8px; }
+    .card h1 { margin:0; font-size:23px; letter-spacing:.1em; color:#eef9ff; }
+    .card p { margin:10px 0 14px; font-size:12px; color:var(--dim); line-height:1.68; }
+    .btn-row { display:flex; flex-wrap:wrap; justify-content:center; gap:10px; margin-top:12px; }
+    .primary-btn { cursor:pointer; padding:12px 28px; min-height:44px; font:inherit; font-size:14px; font-weight:700; letter-spacing:.12em; color:#02110c; background:var(--green); border:1px solid #a4f8cc; box-shadow:0 0 16px rgba(105,240,174,.35); }
+    .primary-btn:hover { filter:brightness(1.08); }
+    .sec-btn { cursor:pointer; padding:11px 18px; min-height:44px; font:inherit; font-size:12px; font-weight:700; letter-spacing:.08em; color:var(--cyan); background:rgba(8,24,34,.9); border:1px solid rgba(92,225,255,.45); }
+    .sec-btn:hover { border-color:var(--cyan); background:rgba(14,40,56,.95); }
+    .danger-btn { cursor:pointer; padding:8px 14px; min-height:36px; font:inherit; font-size:11px; font-weight:700; color:#ff9ca6; background:rgba(44,10,16,.85); border:1px solid rgba(255,69,88,.45); }
+    .danger-btn.armed { background:rgba(160,20,38,.92); color:#fff; border-color:#ff7e8c; }
+
+    .rank-row { display:flex; align-items:center; justify-content:center; gap:14px; margin:10px 0 8px; padding:10px 12px; border:1px solid rgba(92,225,255,.25); background:rgba(8,20,28,.7); }
+    .rank-badge { font-size:34px; font-weight:900; line-height:1; min-width:52px; text-align:center; padding:6px 10px; border:2px solid var(--cyan); color:var(--cyan); }
+    .rank-S { border-color:#ffe066; color:#ffe066; text-shadow:0 0 14px rgba(255,224,102,.55); }
+    .rank-A { border-color:var(--green); color:var(--green); }
+    .rank-B { border-color:var(--cyan); color:var(--cyan); }
+    .rank-C { border-color:var(--amber); color:var(--amber); }
+    .rank-F { border-color:var(--red); color:var(--red); }
+    .ed-info { text-align:left; font-size:12px; line-height:1.5; }
+    .ed-info b { color:#eefaff; font-size:13px; display:block; }
+    .memo-box { margin:10px 0 12px; padding:10px 13px; border-left:3px solid var(--amber); background:rgba(28,22,12,.68); text-align:left; font-size:12px; line-height:1.68; color:#f4e3bf; }
+    .memo-box span { display:block; font-size:10px; color:var(--amber); letter-spacing:.14em; margin-bottom:3px; }
+    .stat-grid { display:grid; grid-template-columns:1fr 1fr; gap:7px; margin:10px 0; text-align:left; font-size:11px; }
+    .stat-box { padding:7px 10px; border:1px solid rgba(92,225,255,.22); background:rgba(8,20,28,.65); }
+    .stat-box b { display:block; font-size:15px; color:#eefaff; margin-top:2px; }
+    .mini-stats { display:flex; flex-wrap:wrap; justify-content:center; gap:8px; margin-top:10px; font-size:11px; color:var(--dim); }
+    .mini-stats b { color:#eefaff; }
+    .miss-list { text-align:left; margin:10px 0 12px; padding:9px 12px; border:1px solid rgba(255,69,88,.35); background:rgba(40,8,12,.55); font-size:11px; line-height:1.65; color:#ffd4d9; max-height:125px; overflow:auto; }
+    #boot-status { margin-top:11px; font-size:12px; color:var(--cyan); }
+    #err-box { display:none; margin-top:12px; padding:9px; border:1px solid var(--red); background:rgba(60,8,14,.85); color:#ffd8dc; font-size:11px; text-align:left; white-space:pre-wrap; word-break:break-word; }
+
+    .cx-head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:10px; }
+    .cx-head h2 { margin:0; font-size:18px; color:#eefaff; letter-spacing:.08em; }
+    .cx-tabs { display:flex; gap:6px; margin-bottom:10px; }
+    .cx-tab { flex:1; padding:8px 10px; min-height:36px; font:inherit; font-size:12px; font-weight:700; cursor:pointer; background:rgba(8,20,28,.7); border:1px solid rgba(92,225,255,.28); color:var(--dim); }
+    .cx-tab.active { background:rgba(14,42,56,.92); border-color:var(--cyan); color:#eefaff; }
+    .cx-summary { display:grid; grid-template-columns:repeat(4,1fr); gap:6px; margin-bottom:12px; font-size:10px; }
+    .cx-sum-box { padding:6px 8px; border:1px solid rgba(92,225,255,.2); background:rgba(6,16,24,.7); text-align:center; }
+    .cx-sum-box b { display:block; font-size:14px; color:#eefaff; margin-top:2px; }
+    .cx-body { max-height:50vh; overflow-y:auto; padding-right:4px; }
+    .cx-room { margin-bottom:10px; }
+    .cx-room-title { font-size:11px; font-weight:700; color:var(--cyan); border-bottom:1px solid rgba(92,225,255,.22); padding-bottom:3px; margin-bottom:5px; }
+    .cx-item { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:6px 8px; margin-bottom:4px; border:1px solid rgba(92,225,255,.15); background:rgba(8,16,22,.65); font-size:11px; }
+    .cx-item.found { border-color:rgba(105,240,174,.35); background:rgba(8,28,22,.65); }
+    .cx-item.seen { border-color:rgba(255,190,85,.35); background:rgba(32,22,10,.6); }
+    .cx-item.ed-got { border-color:rgba(105,240,174,.45); background:rgba(8,28,22,.72); }
+    .cx-badge { font-size:10px; padding:1px 5px; border:1px solid rgba(255,190,85,.45); color:var(--amber); white-space:nowrap; }
+    .cx-badge.nv { border-color:rgba(132,255,181,.65); color:var(--nv); background:rgba(10,36,20,.8); }
+    .cx-badge.ok { border-color:rgba(105,240,174,.55); color:var(--green); }
+    .cx-foot { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-top:12px; }
+
+    @media (max-width:720px) {
+      .osd { top:max(10px,env(safe-area-inset-top)); left:12px; right:12px; font-size:11px; }
+      .cam-name,.clock { font-size:14px; }
+      .shift-bar { width:100px; }
+      .bar { padding:7px 8px max(10px,env(safe-area-inset-bottom)); gap:5px; }
+      .temp-wrap { min-width:118px; flex:1; }
+      .nv-btn { padding:6px 8px; font-size:10px; min-height:36px; }
+      .mute-btn { padding:6px 8px; font-size:10px; min-height:36px; }
+      .rep-btn { min-width:0; flex:1 1 calc(33.33% - 5px); padding:7px 4px; min-height:40px; font-size:10.5px; gap:4px; }
+      .rep-btn .rk { display:none; }
+      .cam-btn { min-width:0; flex:1 1 calc(20% - 5px); padding:5px 4px; min-height:42px; flex-direction:column; align-items:center; justify-content:center; gap:1px; text-align:center; font-size:10px; }
+      .cam-btn .k { width:16px; height:16px; font-size:10px; }
+      .cam-btn .cam-id { display:none; }
+      .bl,.br { bottom:212px; }
+      .hint { display:none; }
+      #nv-overlay::after { top:62px; left:12px; font-size:9px; }
+      .cx-summary { grid-template-columns:1fr 1fr; }
+      .card { padding:18px 15px; }
+      .card h1 { font-size:20px; }
+      .rank-badge { font-size:28px; min-width:44px; }
+    }
+  </style>
+</head>
+<body>
+  <div id="wrap">
+    <canvas id="gl-canvas"></canvas>
+    <div id="flicker"></div>
+    <div id="nv-overlay"></div>
+    <div id="red-flash"></div>
+    <div id="danger-pulse"></div>
+    <div class="vignette"></div>
+    <div class="scanlines"></div>
+    <canvas id="static-cv"></canvas>
+    <div class="corner tl"></div><div class="corner tr"></div>
+    <div class="corner bl"></div><div class="corner br"></div>
+
+    <div class="osd">
+      <div>
+        <div class="rec-row"><span class="dot"></span><span>REC</span><span style="color:var(--dim);font-weight:400;">| SOGETSU OPS v0.7</span></div>
+        <div id="hud-cam" class="cam-name">CAM-01 受付カウンター</div>
+        <div id="hud-pan" class="sub">PAN +0.0° // CH-01</div>
+      </div>
+      <div class="osd-r">
+        <div id="hud-clock" class="clock">AM 0:00</div>
+        <div class="shift-bar"><div id="shift-fill" class="shift-fill"></div></div>
+        <div class="sub">ANOMALY: <span id="hud-anom" class="anom-ok">0 / 5</span> / <span id="hud-fps">-- FPS</span></div>
+      </div>
+    </div>
+
+    <div id="toast"></div>
+    <div id="fail-banner"></div>
+
+    <div class="bar">
+      <div class="tool-row">
+        <button id="nv-btn" type="button" class="nv-btn"><span class="nk">N</span>暗視スキャン OFF</button>
+        <div class="temp-wrap">
+          <span>TEMP</span>
+          <div class="temp-bar"><div id="nv-fill"></div></div>
+          <span id="nv-pct">0%</span>
+        </div>
+        <button id="mute-btn" type="button" class="mute-btn">音 ON (M)</button>
+      </div>
+      <div id="rep-buttons" class="row-btns">
+        <button type="button" class="rep-btn" data-cat="obj"><span class="rk">Q</span>物体変化</button>
+        <button type="button" class="rep-btn" data-cat="light"><span class="rk">W</span>照明・色異常</button>
+        <button type="button" class="rep-btn" data-cat="person"><span class="rk">E</span>人物・気配</button>
+        <button type="button" class="rep-btn" data-cat="cam"><span class="rk">R</span>カメラ・扉</button>
+        <button type="button" class="rep-btn nv-rep" data-cat="nv"><span class="rk">T</span>暗視痕跡</button>
+      </div>
+      <div id="cam-buttons" class="row-btns"></div>
+      <div class="hint">[1]〜[5] 切替 ／ [Q][W][E][R][T] 報告 ／ [N][Space] 暗視スキャン ／ [M] 音 ／ 左右ドラッグ・[←][→] 首振り</div>
+    </div>
+
+    <div id="boot" class="overlay">
+      <div class="card">
+        <div class="sys">SOGETSU OPS // NIGHT SHIFT 3D</div>
+        <h1>コミック＆ネット 蒼月</h1>
+        <p>夜勤監視 AM 0:00〜5:00（約3分・ヘッドホン推奨）<br>肉眼では見えない<b>「暗視限定の異変」</b>が発生することがあります。<br>微かな緑のノイズや異音を感じたら<b>暗視スキャン</b>で照合してください。<br><span style="font-size:11px;opacity:.8;">※無害なフェイクあり。過熱に注意。未解消5件が20秒継続で監視継続不能。</span></p>
+        <div class="btn-row">
+          <button id="start-btn" class="primary-btn" type="button">勤務を開始する</button>
+          <button id="boot-codex-btn" class="sec-btn" type="button">異変図鑑</button>
+        </div>
+        <div id="boot-mini" class="mini-stats"></div>
+        <div id="boot-status">3D環境を読み込み中...</div>
+        <div id="err-box"></div>
+      </div>
+    </div>
+
+    <div id="result" class="overlay hidden">
+      <div id="res-card" class="card">
+        <div id="res-sys" class="sys">SHIFT LOG</div>
+        <h1 id="res-title">勤務終了</h1>
+        <div class="rank-row">
+          <div id="res-rank" class="rank-badge">A</div>
+          <div class="ed-info">
+            <b id="res-ed-title">ED-2 夜明けの引き継ぎ</b>
+            <span id="res-ed-sub">NORMAL ENDING</span>
+          </div>
+        </div>
+        <div class="memo-box"><span>店長メモ</span><div id="res-memo"></div></div>
+        <div class="stat-grid">
+          <div class="stat-box">到達時刻<b id="res-time">AM 0:00</b></div>
+          <div class="stat-box">異変解消（うち暗視）<b id="res-ok">0 件 (0)</b></div>
+          <div class="stat-box">誤認報告<b id="res-miss">0 回</b></div>
+          <div class="stat-box">暗視過熱 / 使用率<b id="res-oh">0 回 / 0%</b></div>
+        </div>
+        <div id="res-list" class="miss-list" style="display:none;"></div>
+        <div class="btn-row">
+          <button id="retry-btn" class="primary-btn" type="button">もう一度勤務する</button>
+          <button id="res-codex-btn" class="sec-btn" type="button">異変図鑑</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="codex" class="overlay hidden">
+      <div class="card codex-card">
+        <div class="cx-head">
+          <h2>記録アーカイブ・異変図鑑</h2>
+          <button id="codex-close-top" class="sec-btn" type="button" style="padding:6px 12px;min-height:34px;">閉じる</button>
+        </div>
+        <div id="cx-summary" class="cx-summary"></div>
+        <div class="cx-tabs">
+          <button id="tab-anom" type="button" class="cx-tab active">異変図鑑 (25種)</button>
+          <button id="tab-end" type="button" class="cx-tab">エンディング (4種)</button>
+        </div>
+        <div id="cx-body" class="cx-body"></div>
+        <div class="cx-foot">
+          <button id="codex-reset-btn" class="danger-btn" type="button">記録を初期化</button>
+          <button id="codex-close-btn" class="sec-btn" type="button" style="padding:8px 18px;min-height:38px;">戻る</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script>
+    (function () {
+      'use strict';
+
+      var wrapEl = document.getElementById('wrap');
+      var statusEl = document.getElementById('boot-status');
+      var errEl = document.getElementById('err-box');
+      var bootEl = document.getElementById('boot');
+      var resEl = document.getElementById('result');
+      var codexEl = document.getElementById('codex');
+      var toastEl = document.getElementById('toast');
+      var failBannerEl = document.getElementById('fail-banner');
+      var redFlashEl = document.getElementById('red-flash');
+      var nvBtn = document.getElementById('nv-btn');
+      var nvFill = document.getElementById('nv-fill');
+      var nvPct = document.getElementById('nv-pct');
+      var muteBtn = document.getElementById('mute-btn');
+
+      function showErr(msg) {
+        statusEl.textContent = '起動エラーが発生しました';
+        statusEl.style.color = '#ff6b7a';
+        errEl.style.display = 'block';
+        errEl.textContent = msg;
+      }
+
+      window.addEventListener('error', function (e) {
+        showErr('エラー: ' + (e.message || '不明') + (e.lineno ? ' (行 ' + e.lineno + ')' : ''));
+      });
+
+      if (typeof THREE === 'undefined') {
+        showErr('Three.js の読み込みに失敗しました。ネット接続を確認してください。');
+        return;
+      }
+
+      // ============================================================
+      // セーブデータ（localStorage・v0.5互換キーで引き継ぎ）
+      // ============================================================
+      var SAVE_KEY = 'sogetsu_ops_save_v05';
+      var RANK_ORDER = { C:1, B:2, A:3, S:4 };
+
+      function emptySave() {
+        return { seen: {}, endings: {}, clears: 0, bestRank: '' };
+      }
+      function loadSave() {
+        try {
+          var raw = localStorage.getItem(SAVE_KEY);
+          if (!raw) return emptySave();
+          var d = JSON.parse(raw);
+          return {
+            seen: (d && typeof d.seen === 'object' && d.seen) ? d.seen : {},
+            endings: (d && typeof d.endings === 'object' && d.endings) ? d.endings : {},
+            clears: (d && Number(d.clears)) || 0,
+            bestRank: (d && d.bestRank) || ''
+          };
+        } catch (e) { return emptySave(); }
+      }
+      function persistSave(data) {
+        try { localStorage.setItem(SAVE_KEY, JSON.stringify(data)); } catch (e) {}
+      }
+      var saveData = loadSave();
+
+      // ============================================================
+      // プロシージャル音響（Web Audio API）
+      // ============================================================
+      var Snd = (function () {
+        var ctx = null, master = null, ambGain = null, dangerGain = null, noiseBuf = null;
+        var muted = false, dangerOn = false;
+
+        function init() {
+          try {
+            var AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return;
+            if (ctx) { if (ctx.state === 'suspended') ctx.resume(); return; }
+            ctx = new AC();
+            master = ctx.createGain();
+            master.gain.value = muted ? 0 : 0.9;
+            master.connect(ctx.destination);
+
+            var len = ctx.sampleRate * 2;
+            noiseBuf = ctx.createBuffer(1, len, ctx.sampleRate);
+            var ch = noiseBuf.getChannelData(0);
+            for (var i = 0; i < len; i++) ch[i] = Math.random() * 2 - 1;
+
+            ambGain = ctx.createGain();
+            ambGain.gain.value = 0;
+            ambGain.connect(master);
+
+            var hvac = ctx.createBufferSource();
+            hvac.buffer = noiseBuf; hvac.loop = true;
+            var hpf = ctx.createBiquadFilter(); hpf.type = 'lowpass'; hpf.frequency.value = 240;
+            var hg = ctx.createGain(); hg.gain.value = 0.24;
+            hvac.connect(hpf); hpf.connect(hg); hg.connect(ambGain); hvac.start();
+
+            var hum1 = ctx.createOscillator(); hum1.type = 'sine'; hum1.frequency.value = 58;
+            var h1g = ctx.createGain(); h1g.gain.value = 0.048;
+            hum1.connect(h1g); h1g.connect(ambGain); hum1.start();
+
+            var hum2 = ctx.createOscillator(); hum2.type = 'triangle'; hum2.frequency.value = 116;
+            var h2f = ctx.createBiquadFilter(); h2f.type = 'lowpass'; h2f.frequency.value = 220;
+            var h2g = ctx.createGain(); h2g.gain.value = 0.018;
+            hum2.connect(h2f); h2f.connect(h2g); h2g.connect(ambGain); hum2.start();
+
+            dangerGain = ctx.createGain();
+            dangerGain.gain.value = 0;
+            dangerGain.connect(master);
+            var dOsc = ctx.createOscillator(); dOsc.type = 'sine'; dOsc.frequency.value = 44;
+            dOsc.connect(dangerGain); dOsc.start();
+          } catch (e) {}
+        }
+
+        function setAmb(level, tc) {
+          if (!ctx || !ambGain) return;
+          ambGain.gain.setTargetAtTime(level, ctx.currentTime, tc || 0.25);
+        }
+        function setDanger(on) { dangerOn = on; if (!on && ctx && dangerGain) dangerGain.gain.setTargetAtTime(0, ctx.currentTime, 0.25); }
+        function tickDanger(t) {
+          if (!ctx || !dangerGain || !dangerOn) return;
+          var p = Math.pow(Math.max(0, Math.sin(t * 4.4)), 4) * 0.19 + 0.02;
+          dangerGain.gain.setTargetAtTime(p, ctx.currentTime, 0.05);
+        }
+        function setMuted(m) {
+          muted = m;
+          if (ctx && master) master.gain.setTargetAtTime(m ? 0 : 0.9, ctx.currentTime, 0.04);
+          muteBtn.textContent = m ? '音 OFF (M)' : '音 ON (M)';
+          muteBtn.classList.toggle('muted', m);
+        }
+        function toggleMute() { init(); setMuted(!muted); }
+
+        function tone(f1, f2, dur, type, vol, delay) {
+          if (!ctx || !master || muted) return;
+          var st = ctx.currentTime + (delay || 0);
+          var o = ctx.createOscillator(); var g = ctx.createGain();
+          o.type = type || 'sine';
+          o.frequency.setValueAtTime(f1, st);
+          if (f2) o.frequency.exponentialRampToValueAtTime(Math.max(20, f2), st + dur);
+          g.gain.setValueAtTime(0.0001, st);
+          g.gain.linearRampToValueAtTime(vol || 0.1, st + 0.012);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+          o.connect(g); g.connect(master); o.start(st); o.stop(st + dur + 0.02);
+        }
+        function noise(dur, freq, type, vol, delay) {
+          if (!ctx || !master || !noiseBuf || muted) return;
+          var st = ctx.currentTime + (delay || 0);
+          var s = ctx.createBufferSource(); s.buffer = noiseBuf;
+          var f = ctx.createBiquadFilter(); f.type = type || 'bandpass'; f.frequency.value = freq || 1200;
+          var g = ctx.createGain();
+          g.gain.setValueAtTime(vol || 0.12, st);
+          g.gain.exponentialRampToValueAtTime(0.0001, st + dur);
+          s.connect(f); f.connect(g); g.connect(master); s.start(st); s.stop(st + dur + 0.02);
+        }
+
+        return {
+          init: init, setAmb: setAmb, setDanger: setDanger, tickDanger: tickDanger, toggleMute: toggleMute,
+          sw: function () { noise(0.06, 2200, 'highpass', 0.1); tone(920, 620, 0.045, 'square', 0.025); },
+          nv: function (on) { on ? tone(460, 1280, 0.16, 'sine', 0.07) : tone(900, 320, 0.14, 'sine', 0.06); noise(0.05, 1800, 'bandpass', 0.05); },
+          nvHint: function () { tone(2350, 1820, 0.24, 'sine', 0.026); noise(0.14, 3400, 'highpass', 0.028); },
+          overheat: function () { tone(980, 740, 0.14, 'sawtooth', 0.08); tone(820, 520, 0.18, 'sawtooth', 0.08, 0.16); noise(0.55, 2400, 'bandpass', 0.12, 0.05); },
+          scan: function () { tone(680, 960, 0.12, 'triangle', 0.06); tone(880, 1180, 0.12, 'triangle', 0.05, 0.14); },
+          ok: function () { noise(0.14, 1500, 'bandpass', 0.1); tone(523, 523, 0.11, 'sine', 0.08, 0.04); tone(784, 784, 0.24, 'sine', 0.09, 0.14); },
+          err: function () { noise(0.28, 900, 'lowpass', 0.2); tone(142, 112, 0.34, 'sawtooth', 0.12); tone(155, 119, 0.34, 'square', 0.06); },
+          anom: function () { tone(92, 34, 0.38, 'sine', 0.13); noise(0.16, 480, 'lowpass', 0.07); },
+          warnBeep: function (urgent) { tone(urgent ? 880 : 620, urgent ? 660 : 540, urgent ? 0.14 : 0.1, 'square', urgent ? 0.065 : 0.04); },
+          whisper: function () {
+            noise(0.55, 1650, 'bandpass', 0.055);
+            noise(0.42, 620, 'bandpass', 0.045, 0.08);
+            tone(74, 48, 0.5, 'sine', 0.08);
+          },
+          end: function (clear) {
+            if (clear) { tone(440, 440, 0.45, 'sine', 0.07); tone(554, 554, 0.45, 'sine', 0.06, 0.12); tone(659, 659, 0.85, 'sine', 0.08, 0.26); }
+            else { noise(0.7, 720, 'lowpass', 0.22); tone(180, 42, 0.9, 'sawtooth', 0.14); }
+          }
+        };
+      })();
+
+      try {
+        var SHIFT_SEC = 180;
+        var MAX_ANOM = 5;
+        var FAIL_COUNTDOWN = 20;
+        var CATS = ['obj', 'light', 'person', 'cam', 'nv'];
+        var CAT_LABEL = { obj:'物体変化', light:'照明・色異常', person:'人物・気配', cam:'カメラ・扉', nv:'暗視痕跡' };
+
+        var ROOMS = [
+          { id:'CAM-01', key:'1', s:'受付', n:'受付カウンター', fov:58, fog:0x050911, fd:0.086, p:[3.1,2.5,2.9], l:[-0.5,1.05,-1.3], pr:0.44 },
+          { id:'CAM-02', key:'2', s:'個室通路', n:'個室ブース通路', fov:56, fog:0x03070e, fd:0.092, p:[0,2.45,5.5], l:[0,1.08,-4.5], pr:0.42 },
+          { id:'CAM-03', key:'3', s:'ドリンク', n:'ドリンクバー・自販機', fov:58, fog:0x06080f, fd:0.080, p:[2.8,2.45,2.8], l:[-0.7,1.1,-1.7], pr:0.45 },
+          { id:'CAM-04', key:'4', s:'コミック棚', n:'コミック棚通路', fov:55, fog:0x05070c, fd:0.100, p:[0,2.52,4.9], l:[0,1.18,-4.5], pr:0.36 },
+          { id:'CAM-05', key:'5', s:'非常口', n:'奥の廊下・非常口', fov:54, fog:0x020806, fd:0.094, p:[0.25,2.42,5.3], l:[-0.08,1.25,-5.8], pr:0.38 }
+        ];
+
+        var ANOM_LABELS = [
+          { obj:'受付のレジ消失と不審な箱束', light:'受付照明と看板の赤色化', person:'カウンター裏の人影', cam:'スタッフ扉の開放と画面傾斜', nv:'手形と「見ルナ」＋透ける影' },
+          { obj:'通路を塞ぐ椅子と雑誌束', light:'個室通路の赤色異常', person:'通路奥に立つ人影', cam:'複数ブース扉の開放と画面傾斜', nv:'濡れた足跡と透明な人影' },
+          { obj:'巨大化・増殖した三角コーン', light:'自販機・ドリンクバーの赤変', person:'ドリンクバー前の人影', cam:'カメラ傾斜と異常ズーム', nv:'自販機の手形と「帰レナイ」' },
+          { obj:'通路を塞ぐ本のタワー', light:'コミック棚通路の赤色化', person:'棚の陰から覗く人影', cam:'カメラ傾斜と異常ズーム', nv:'棚の「正」の字と暗闇の目' },
+          { obj:'中央へ移動した段ボールと倒れた消火器', light:'非常口誘導灯の赤変', person:'非常口前の逆光人影', cam:'防火扉の開放と画面傾斜', nv:'防火扉の「開ケルナ」と這う影' }
+        ];
+
+        var ENDINGS = [
+          { id:'ed1', code:'ED-1', title:'無欠の夜勤', sub:'TRUE ENDING', cond:'クリア／誤認0・残存0・過熱0・暗視痕跡1件以上解消', cls:'clear',
+            memo:'引き継ぎ確認。5時ちょうどで全カメラ異常ゼロ、暗視センサーも正常。……正直、ここまで完璧に戻ってくる夜勤は君が初めてだよ。来月もお願いできるかな？' },
+          { id:'ed2', code:'ED-2', title:'夜明けの引き継ぎ', sub:'NORMAL ENDING', cond:'AM 5:00 まで監視を完了する', cls:'clear',
+            memo:'お疲れさん。朝シフトに交代したよ。少し慌ただしかったみたいだけど、店は問題なく開けられそうだ。……念のため、暗視ログの白く飛んでた部分は俺の方で消しておく。' },
+          { id:'ed3', code:'ED-3', title:'焼けたレンズの向こう', sub:'SECRET ENDING', cond:'クリア／暗視過熱2回以上 または 暗視使用率40%以上', cls:'secret',
+            memo:'なあ、監視端末の暗視レンズ、熱で少し焼けてたぞ。そんなに何度も闇の中を覗いていたのか？ ……言っておくが、106号室は昨夜から誰にも貸してない。絶対にだ。' },
+          { id:'ed4', code:'ED-4', title:'信号途絶', sub:'BAD ENDING', cond:'未解消の異変が5件の状態で20秒経過し監視継続不能になる', cls:'over',
+            memo:'朝出勤したら、監視PCの画面が緑と赤に割れてて君のシフト表だけ白紙になっていた。……誰の伝票だったんだ？ 店の鍵は全部内側で閉まってたのに。' }
+        ];
+
+        var canvas = document.getElementById('gl-canvas');
+        var staticCv = document.getElementById('static-cv');
+        var sCtx = staticCv.getContext('2d');
+        var flickerEl = document.getElementById('flicker');
+        var renderer = new THREE.WebGLRenderer({ canvas: canvas, antialias: true });
+        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        renderer.outputEncoding = THREE.sRGBEncoding;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.24;
+
+        var scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x04070c);
+        scene.fog = new THREE.FogExp2(0x04070c, 0.09);
+        var camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 45);
+        camera.rotation.order = 'YXZ';
+
+        var nvLight = new THREE.PointLight(0x88ffaa, 0, 14, 1.3);
+        var nvAmb = new THREE.AmbientLight(0x2d6b42, 0);
+        scene.add(nvLight);
+        scene.add(nvAmb);
+
+        function mkRnd(seed) {
+          var s = seed || 7;
+          return function () { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
+        }
+        function mkTex(w, h, draw, rx, ry) {
+          var c = document.createElement('canvas'); c.width = w; c.height = h;
+          draw(c.getContext('2d'), w, h);
+          var t = new THREE.CanvasTexture(c); t.encoding = THREE.sRGBEncoding;
+          if (rx || ry) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx || 1, ry || 1); }
+          return t;
+        }
+        function texGrid(base, line, rx, ry, seed) {
+          return mkTex(256, 256, function (ctx) {
+            var r = mkRnd(seed);
+            ctx.fillStyle = base; ctx.fillRect(0, 0, 256, 256);
+            for (var ty = 0; ty < 4; ty++) {
+              for (var tx = 0; tx < 4; tx++) {
+                ctx.fillStyle = r() > 0.5
+                  ? 'rgba(255,255,255,' + (0.01 + r() * 0.025).toFixed(3) + ')'
+                  : 'rgba(0,0,0,' + (0.03 + r() * 0.06).toFixed(3) + ')';
+                ctx.fillRect(tx * 64 + 2, ty * 64 + 2, 60, 60);
+              }
+            }
+            ctx.strokeStyle = line; ctx.lineWidth = 3;
+            for (var i = 0; i <= 4; i++) {
+              ctx.beginPath(); ctx.moveTo(i * 64, 0); ctx.lineTo(i * 64, 256); ctx.stroke();
+              ctx.beginPath(); ctx.moveTo(0, i * 64); ctx.lineTo(256, i * 64); ctx.stroke();
+            }
+            // 微細な擦り傷・皮脂汚れムラ
+            for (var s = 0; s < 18; s++) {
+              var gx = r() * 256, gy = r() * 256, gr = 14 + r() * 34;
+              var gg = ctx.createRadialGradient(gx, gy, 2, gx, gy, gr);
+              gg.addColorStop(0, r() > 0.4 ? 'rgba(0,0,0,0.14)' : 'rgba(255,255,255,0.03)');
+              gg.addColorStop(1, 'rgba(0,0,0,0)');
+              ctx.fillStyle = gg; ctx.fillRect(gx - gr, gy - gr, gr * 2, gr * 2);
+            }
+            ctx.strokeStyle = 'rgba(0,0,0,0.18)'; ctx.lineWidth = 1;
+            for (var sc = 0; sc < 26; sc++) {
+              var sx = r() * 256, sy = r() * 256;
+              ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + (r() - 0.5) * 32, sy + (r() - 0.5) * 14); ctx.stroke();
+            }
+            for (var k = 0; k < 420; k++) {
+              ctx.fillStyle = r() > 0.55 ? 'rgba(255,255,255,0.035)' : 'rgba(0,0,0,0.16)';
+              ctx.fillRect(r() * 256, r() * 256, r() > 0.8 ? 4 : 2, 2);
+            }
+          }, rx, ry);
+        }
+
+        var aoWallTex = mkTex(32, 256, function (ctx, cw, ch) {
+          var g = ctx.createLinearGradient(0, 0, 0, ch);
+          g.addColorStop(0.0, 'rgba(0,0,0,0.68)');
+          g.addColorStop(0.22, 'rgba(0,0,0,0.16)');
+          g.addColorStop(0.5, 'rgba(0,0,0,0.0)');
+          g.addColorStop(0.80, 'rgba(0,0,0,0.18)');
+          g.addColorStop(1.0, 'rgba(0,0,0,0.72)');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, cw, ch);
+        });
+        var aoWallMat = new THREE.MeshBasicMaterial({ map: aoWallTex, transparent: true, opacity: 0.78, depthWrite: false });
+        var shadowBlobTex = mkTex(128, 128, function (ctx) {
+          var g = ctx.createRadialGradient(64, 64, 4, 64, 64, 62);
+          g.addColorStop(0.0, 'rgba(0,0,0,0.72)');
+          g.addColorStop(0.55, 'rgba(0,0,0,0.34)');
+          g.addColorStop(1.0, 'rgba(0,0,0,0.0)');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+        });
+        var allPersons = [], allGhosts = [];
+        var _tmpWp = new THREE.Vector3();
+        function isTrulyVisible(o) {
+          var p = o;
+          while (p) { if (!p.visible) return false; p = p.parent; }
+          return true;
+        }
+        function texSign(txt, sub, bg, fg, bd, w, h) {
+          return mkTex(w || 512, h || 160, function (ctx, cw, ch) {
+            ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
+            ctx.strokeStyle = bd; ctx.lineWidth = 8; ctx.strokeRect(8, 8, cw - 16, ch - 16);
+            ctx.fillStyle = fg; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = '700 ' + Math.floor(ch * (sub ? 0.34 : 0.44)) + 'px "Hiragino Sans","Meiryo",sans-serif';
+            ctx.fillText(txt, cw / 2, sub ? ch * 0.4 : ch * 0.52);
+            if (sub) { ctx.font = '700 ' + Math.floor(ch * 0.16) + 'px monospace'; ctx.fillText(sub, cw / 2, ch * 0.74); }
+          });
+        }
+        function texPoster(title, lines, bg, accent, bd) {
+          return mkTex(256, 340, function (ctx, w, h) {
+            ctx.fillStyle = bg || '#131d29'; ctx.fillRect(0, 0, w, h);
+            ctx.strokeStyle = bd || '#4e7391'; ctx.lineWidth = 10; ctx.strokeRect(8, 8, w - 16, h - 16);
+            ctx.fillStyle = accent || '#2d82c4'; ctx.fillRect(18, 20, w - 36, 62);
+            ctx.fillStyle = '#eef8ff'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            ctx.font = '700 28px "Hiragino Sans","Meiryo",sans-serif';
+            ctx.fillText(title, w / 2, 52);
+            ctx.fillStyle = '#d4e2ec'; ctx.font = '700 18px "Hiragino Sans","Meiryo",sans-serif';
+            lines.forEach(function (ln, idx) {
+              ctx.fillText(ln, w / 2, 118 + idx * 38);
+            });
+            ctx.strokeStyle = 'rgba(255,255,255,0.18)'; ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(32, h - 46); ctx.lineTo(w - 32, h - 46); ctx.stroke();
+            ctx.fillStyle = 'rgba(220,235,245,0.65)'; ctx.font = '700 13px monospace';
+            ctx.fillText('SOGETSU 24H', w / 2, h - 28);
+          });
+        }
+        function texHazard() {
+          return mkTex(256, 64, function (ctx) {
+            ctx.fillStyle = '#181b1c'; ctx.fillRect(0, 0, 256, 64);
+            ctx.fillStyle = '#c89b24';
+            for (var x = -64; x < 320; x += 48) {
+              ctx.beginPath(); ctx.moveTo(x, 64); ctx.lineTo(x + 24, 64); ctx.lineTo(x + 56, 0); ctx.lineTo(x + 32, 0); ctx.closePath(); ctx.fill();
+            }
+          }, 4, 1);
+        }
+        function texClockFace() {
+          return mkTex(256, 256, function (ctx) {
+            ctx.fillStyle = '#d4dbe0';
+            ctx.beginPath(); ctx.arc(128, 128, 120, 0, Math.PI * 2); ctx.fill();
+            ctx.strokeStyle = '#1f252c'; ctx.lineWidth = 6; ctx.stroke();
+            for (var i = 0; i < 60; i++) {
+              var a = (i / 60) * Math.PI * 2;
+              var maj = i % 5 === 0;
+              ctx.strokeStyle = maj ? '#11161b' : '#58626b';
+              ctx.lineWidth = maj ? 5 : 2;
+              var r1 = maj ? 94 : 102, r2 = 110;
+              ctx.beginPath();
+              ctx.moveTo(128 + Math.sin(a) * r1, 128 - Math.cos(a) * r1);
+              ctx.lineTo(128 + Math.sin(a) * r2, 128 - Math.cos(a) * r2);
+              ctx.stroke();
+            }
+            ctx.fillStyle = '#101419'; ctx.font = '700 22px monospace'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+            for (var h = 1; h <= 12; h++) {
+              var ha = (h / 12) * Math.PI * 2;
+              ctx.fillText(String(h), 128 + Math.sin(ha) * 76, 128 - Math.cos(ha) * 76 + 1);
+            }
+          });
+        }
+        function texManga(seed) {
+          return mkTex(512, 160, function (ctx) {
+            var r = mkRnd(seed), cols = ['#c8cfd4','#9e3a38','#2f5f8f','#b58d35','#3e7356','#d8d0c0','#58487a','#2c3138'];
+            ctx.fillStyle = '#0c0c10'; ctx.fillRect(0, 0, 512, 160);
+            for (var x = 2; x < 500;) {
+              if (r() < 0.08) { x += 14; continue; }
+              var bw = 10 + Math.floor(r() * 10), bh = 122 + Math.floor(r() * 30);
+              ctx.fillStyle = cols[Math.floor(r() * cols.length)]; ctx.fillRect(x, 160 - bh, bw - 1, bh);
+              ctx.fillStyle = r() > 0.5 ? 'rgba(0,0,0,.45)' : 'rgba(255,255,255,.5)'; ctx.fillRect(x + 2, 178 - bh, bw - 5, 18);
+              x += bw;
+            }
+          });
+        }
+        function texVend(cold) {
+          return mkTex(256, 448, function (ctx) {
+            var r = mkRnd(cold ? 31 : 61);
+            var pal = cold ? ['#1b75bc','#26a69a','#e8eef2','#f4b400','#3949ab'] : ['#c62828','#d84315','#5d4037','#f9a825','#eceff1'];
+            ctx.fillStyle = cold ? '#152536' : '#321417'; ctx.fillRect(0, 0, 256, 448);
+            ctx.fillStyle = cold ? '#d4efff' : '#ffe6d4'; ctx.fillRect(16, 20, 224, 218);
+            for (var row = 0; row < 3; row++) {
+              var ry = 32 + row * 70;
+              ctx.fillStyle = '#253442'; ctx.fillRect(16, ry + 50, 224, 14);
+              for (var i = 0; i < 8; i++) {
+                ctx.fillStyle = pal[Math.floor(r() * pal.length)]; ctx.fillRect(24 + i * 26, ry + 6, 18, 40);
+                ctx.fillStyle = cold ? '#1e88e5' : '#e53935'; ctx.fillRect(23 + i * 26, ry + 52, 20, 6);
+              }
+            }
+            ctx.fillStyle = '#080c10'; ctx.fillRect(28, 326, 200, 74);
+            ctx.fillStyle = cold ? '#1e90ff' : '#e53935'; ctx.fillRect(16, 414, 224, 18);
+          });
+        }
+        function texGlow(hex) {
+          return mkTex(128, 128, function (ctx) {
+            var cr = (hex >> 16) & 255, cg = (hex >> 8) & 255, cb = hex & 255;
+            var g = ctx.createRadialGradient(64, 64, 2, 64, 64, 62);
+            g.addColorStop(0, 'rgba(' + cr + ',' + cg + ',' + cb + ',0.62)');
+            g.addColorStop(1, 'rgba(' + cr + ',' + cg + ',' + cb + ',0)');
+            ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128);
+          });
+        }
+        var dustTex = mkTex(32, 32, function (ctx) {
+          var g = ctx.createRadialGradient(16, 16, 1, 16, 16, 15);
+          g.addColorStop(0, 'rgba(225,245,255,0.9)');
+          g.addColorStop(0.5, 'rgba(200,230,245,0.35)');
+          g.addColorStop(1, 'rgba(200,230,245,0)');
+          ctx.fillStyle = g; ctx.fillRect(0, 0, 32, 32);
+        });
+
+        // --- 暗視限定デカール生成 ---
+        function drawHand(ctx, cx, cy, s, rot) {
+          ctx.save(); ctx.translate(cx, cy); ctx.rotate(rot || 0);
+          ctx.fillStyle = 'rgba(235,255,244,0.92)';
+          ctx.beginPath(); ctx.ellipse(0, 8 * s, 26 * s, 30 * s, 0, 0, Math.PI * 2); ctx.fill();
+          var fgs = [[-22, -16, 7, 26, -0.25], [-9, -30, 7, 34, -0.07], [6, -32, 7, 36, 0.05], [20, -24, 6.5, 29, 0.2], [-34, 12, 7, 22, -0.78]];
+          fgs.forEach(function (f) {
+            ctx.save(); ctx.translate(f[0] * s, f[1] * s); ctx.rotate(f[4]);
+            ctx.beginPath(); ctx.ellipse(0, 0, f[2] * s, f[3] * s, 0, 0, Math.PI * 2); ctx.fill();
+            ctx.restore();
+          });
+          ctx.fillStyle = 'rgba(210,255,228,0.58)';
+          ctx.fillRect(-10 * s, 34 * s, 6 * s, 46 * s);
+          ctx.fillRect(8 * s, 32 * s, 5 * s, 32 * s);
+          ctx.restore();
+        }
+        function drawFoot(ctx, cx, cy, s, mirror) {
+          ctx.save(); ctx.translate(cx, cy); if (mirror) ctx.scale(-1, 1);
+          ctx.fillStyle = 'rgba(232,255,240,0.88)';
+          ctx.beginPath(); ctx.ellipse(0, -10 * s, 14 * s, 22 * s, 0.08, 0, Math.PI * 2); ctx.fill();
+          ctx.beginPath(); ctx.ellipse(-2 * s, 24 * s, 10 * s, 13 * s, 0, 0, Math.PI * 2); ctx.fill();
+          for (var i = 0; i < 5; i++) {
+            ctx.beginPath(); ctx.ellipse((-12 + i * 6.2) * s, (-36 + (i === 0 ? -3 : i * 1.4)) * s, (4.3 - i * 0.45) * s, 6 * s, 0, 0, Math.PI * 2); ctx.fill();
+          }
+          ctx.restore();
+        }
+        function texNvHandsText(text, hands, w, h) {
+          return mkTex(w || 512, h || 256, function (ctx, cw, ch) {
+            ctx.clearRect(0, 0, cw, ch);
+            hands.forEach(function (hn) { drawHand(ctx, hn[0], hn[1], hn[2], hn[3]); });
+            if (text) {
+              ctx.save();
+              ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 18;
+              ctx.fillStyle = 'rgba(245,255,249,0.96)';
+              ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+              ctx.font = '900 ' + Math.floor(ch * 0.36) + 'px "Hiragino Sans","Yu Gothic","Meiryo",sans-serif';
+              ctx.fillText(text, cw / 2, ch * 0.52);
+              ctx.font = '900 ' + Math.floor(ch * 0.34) + 'px "Hiragino Sans","Yu Gothic","Meiryo",sans-serif';
+              ctx.globalAlpha = 0.42;
+              ctx.fillText(text, cw / 2 + 5, ch * 0.55);
+              ctx.restore();
+            }
+          });
+        }
+        function texNvFootprints(count, drag) {
+          return mkTex(256, 512, function (ctx) {
+            ctx.clearRect(0, 0, 256, 512);
+            if (drag) {
+              var g = ctx.createLinearGradient(0, 0, 0, 512);
+              g.addColorStop(0, 'rgba(225,255,235,0.75)');
+              g.addColorStop(1, 'rgba(225,255,235,0.1)');
+              ctx.fillStyle = g;
+              ctx.fillRect(92, 0, 72, 490);
+              drawHand(ctx, 88, 130, 0.72, -0.2);
+              drawHand(ctx, 168, 250, 0.76, 0.25);
+              drawHand(ctx, 94, 380, 0.74, -0.15);
+            } else {
+              for (var i = 0; i < count; i++) {
+                var py = 58 + i * (400 / count);
+                var left = i % 2 === 0;
+                drawFoot(ctx, left ? 96 : 160, py, 0.96, !left);
+              }
+            }
+          });
+        }
+        function texNvTally() {
+          return mkTex(512, 256, function (ctx) {
+            ctx.clearRect(0, 0, 512, 256);
+            ctx.fillStyle = 'rgba(235,255,244,0.92)';
+            ctx.font = '900 84px "Hiragino Sans","Yu Gothic","Meiryo",sans-serif';
+            var r = mkRnd(91);
+            for (var row = 0; row < 2; row++) {
+              for (var col = 0; col < 5; col++) {
+                ctx.save();
+                ctx.translate(28 + col * 95, 86 + row * 102);
+                ctx.rotate((r() - 0.5) * 0.22);
+                ctx.fillText('正', 0, 0);
+                ctx.restore();
+              }
+            }
+          });
+        }
+        function texNvEyes() {
+          return mkTex(512, 256, function (ctx) {
+            ctx.clearRect(0, 0, 512, 256);
+            ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 22;
+            [156, 356].forEach(function (ex) {
+              ctx.fillStyle = 'rgba(245,255,248,0.95)';
+              ctx.beginPath(); ctx.ellipse(ex, 128, 72, 34, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#04120a';
+              ctx.beginPath(); ctx.ellipse(ex, 128, 16, 26, 0, 0, Math.PI * 2); ctx.fill();
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath(); ctx.arc(ex - 6, 118, 6, 0, Math.PI * 2); ctx.fill();
+            });
+          });
+        }
+
+        function nvPlane(parent, w, h, tex, x, y, z, rx, ry, rz, op) {
+          var mat = new THREE.MeshBasicMaterial({
+            map: tex, transparent: true, opacity: op || 0.92, depthWrite: false, fog: false, side: THREE.DoubleSide
+          });
+          var m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), mat);
+          m.position.set(x || 0, y || 0, z || 0);
+          if (rx || ry || rz) m.rotation.set(rx || 0, ry || 0, rz || 0);
+          parent.add(m); return m;
+        }
+        function makeGhost(parent, x, y, z, ry, scaleH) {
+          var fg = new THREE.Group();
+          fg.position.set(x, y, z); fg.rotation.y = ry || 0;
+          var s = scaleH || 1;
+          var bodyM = new THREE.MeshBasicMaterial({ color: 0x98ffc4, transparent: true, opacity: 0.38, depthWrite: false, fog: false });
+          var echoM = new THREE.MeshBasicMaterial({ color: 0xd0ffe4, transparent: true, opacity: 0.2, depthWrite: false, fog: false });
+          var rimM = new THREE.MeshBasicMaterial({ color: 0xf4fff8, transparent: true, opacity: 0.92, depthWrite: false, fog: false });
+          // 細く引き伸ばされた半透明の霊体
+          cyl(fg, 0.06, 0.04, 0.92 * s, 8, bodyM, -0.1, 0.48 * s, 0);
+          cyl(fg, 0.06, 0.04, 0.92 * s, 8, bodyM, 0.1, 0.48 * s, 0);
+          cyl(fg, 0.19, 0.13, 0.72 * s, 10, bodyM, 0, 1.24 * s, 0);
+          var lArm = cyl(fg, 0.036, 0.022, 0.95 * s, 8, bodyM, -0.25, 1.12 * s, 0.16, -0.58, 0, 0.18);
+          var rArm = cyl(fg, 0.036, 0.022, 0.95 * s, 8, bodyM, 0.25, 1.12 * s, 0.16, -0.58, 0, -0.18);
+          var head = new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), bodyM);
+          head.position.set(0, 1.74 * s, 0.03); head.scale.set(0.84, 1.2, 0.9); fg.add(head);
+          var echo = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), echoM);
+          echo.position.set(0.06, 1.76 * s, -0.02); echo.scale.set(0.95, 1.28, 0.95); fg.add(echo);
+          plane(fg, 0.056, 0.026, rimM, -0.048, 1.76 * s, 0.16);
+          plane(fg, 0.056, 0.026, rimM, 0.048, 1.76 * s, 0.16);
+          plane(fg, 0.075, 0.12, rimM, 0, 1.66 * s, 0.155); // 口元が縦に裂けた発光影
+          fg.userData = { echo: echo, lArm: lArm, rArm: rArm, bodyM: bodyM, baseY: y, ph: Math.random() * 50 };
+          parent.add(fg); allGhosts.push(fg); return fg;
+        }
+
+        function box(p, w, h, d, m, x, y, z, rx, ry, rz) {
+          var o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m);
+          o.position.set(x || 0, y || 0, z || 0);
+          if (rx || ry || rz) o.rotation.set(rx || 0, ry || 0, rz || 0);
+          p.add(o); return o;
+        }
+        function cyl(p, rt, rb, h, seg, m, x, y, z, rx, ry, rz) {
+          var o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg || 12), m);
+          o.position.set(x || 0, y || 0, z || 0);
+          if (rx || ry || rz) o.rotation.set(rx || 0, ry || 0, rz || 0);
+          p.add(o); return o;
+        }
+        function plane(p, w, h, m, x, y, z, rx, ry, rz) {
+          var o = new THREE.Mesh(new THREE.PlaneGeometry(w, h), m);
+          o.position.set(x || 0, y || 0, z || 0);
+          if (rx || ry || rz) o.rotation.set(rx || 0, ry || 0, rz || 0);
+          p.add(o); return o;
+        }
+        function shell(g, w, d, h, fMat, wMat, cMat) {
+          plane(g, w, d, fMat, 0, 0, 0, -Math.PI / 2, 0, 0);
+          plane(g, w, d, cMat, 0, h, 0, Math.PI / 2, 0, 0);
+          plane(g, w, h, wMat, 0, h / 2, -d / 2, 0, 0, 0);
+          plane(g, w, h, wMat, 0, h / 2, d / 2, 0, Math.PI, 0);
+          plane(g, d, h, wMat, -w / 2, h / 2, 0, 0, Math.PI / 2, 0);
+          plane(g, d, h, wMat, w / 2, h / 2, 0, 0, -Math.PI / 2, 0);
+          // 壁際・天井際・床際の疑似AO（全5部屋一括）
+          plane(g, w, h, aoWallMat, 0, h / 2, -d / 2 + 0.008, 0, 0, 0);
+          plane(g, w, h, aoWallMat, 0, h / 2, d / 2 - 0.008, 0, Math.PI, 0);
+          plane(g, d, h, aoWallMat, -w / 2 + 0.008, h / 2, 0, 0, Math.PI / 2, 0);
+          plane(g, d, h, aoWallMat, w / 2 - 0.008, h / 2, 0, 0, -Math.PI / 2, 0);
+          // 共通の巾木（ベースボード）
+          var bb = new THREE.MeshStandardMaterial({ color: 0x0f1318, roughness: 0.72 });
+          box(g, w, 0.1, 0.04, bb, 0, 0.05, -d / 2 + 0.02);
+          box(g, w, 0.1, 0.04, bb, 0, 0.05, d / 2 - 0.02);
+          box(g, 0.04, 0.1, d, bb, -w / 2 + 0.02, 0.05, 0);
+          box(g, 0.04, 0.1, d, bb, w / 2 - 0.02, 0.05, 0);
+          // 天井の細い回り縁
+          box(g, w, 0.04, 0.03, bb, 0, h - 0.02, -d / 2 + 0.015);
+          box(g, w, 0.04, 0.03, bb, 0, h - 0.02, d / 2 - 0.015);
+          box(g, 0.03, 0.04, d, bb, -w / 2 + 0.015, h - 0.02, 0);
+          box(g, 0.03, 0.04, d, bb, w / 2 - 0.015, h - 0.02, 0);
+        }
+        function addDust(g, w, d, h, count, seed) {
+          var r = mkRnd(seed), arr = new Float32Array(count * 3);
+          for (var i = 0; i < count; i++) {
+            arr[i * 3] = (r() - 0.5) * (w - 0.8);
+            arr[i * 3 + 1] = 0.25 + r() * (h - 0.6);
+            arr[i * 3 + 2] = (r() - 0.5) * (d - 1.0);
+          }
+          var geom = new THREE.BufferGeometry();
+          geom.setAttribute('position', new THREE.BufferAttribute(arr, 3));
+          var mat = new THREE.PointsMaterial({
+            map: dustTex, size: 0.045, transparent: true, opacity: 0.34,
+            depthWrite: false, blending: THREE.AdditiveBlending, color: 0xbbe0f5
+          });
+          var pts = new THREE.Points(geom, mat);
+          g.add(pts);
+          return pts;
+        }
+        function addDetector(g, x, y, z) {
+          var base = new THREE.MeshStandardMaterial({ color: 0x8e969e, roughness: 0.55 });
+          cyl(g, 0.085, 0.095, 0.045, 12, base, x, y - 0.02, z);
+          var led = new THREE.MeshBasicMaterial({ color: 0xb32028 });
+          box(g, 0.018, 0.012, 0.018, led, x + 0.045, y - 0.044, z + 0.03);
+        }
+        function addLamp(g, fl, x, y, z, ry, mode, hex, inten, dist) {
+          var tMat = new THREE.MeshBasicMaterial({ color: hex });
+          box(g, 1.32, 0.06, 0.16, new THREE.MeshStandardMaterial({ color: 0x2a313a }), x, y - 0.03, z, 0, ry || 0, 0);
+          box(g, 1.2, 0.045, 0.07, tMat, x, y - 0.075, z, 0, ry || 0, 0);
+          var lt = new THREE.PointLight(hex, inten, dist, 1.6);
+          lt.position.set(x, y - 0.25, z); g.add(lt);
+          fl.push({ lt: lt, tMat: tMat, c: new THREE.Color(hex), orig: hex, bi: inten, mode: mode, ph: Math.random() * 50 });
+        }
+        function floorGlow(g, x, z, sx, sz, hex, op) {
+          var mat = new THREE.MeshBasicMaterial({
+            map: texGlow(hex), transparent: true, opacity: op, depthWrite: false, blending: THREE.AdditiveBlending
+          });
+          plane(g, sx, sz, mat, x, 0.015, z, -Math.PI / 2, 0, 0);
+          return mat;
+        }
+        function makeExtinguisher() {
+          var eg = new THREE.Group();
+          var red = new THREE.MeshStandardMaterial({ color: 0xa61f22, roughness: 0.42, metalness: 0.2 });
+          var dark = new THREE.MeshStandardMaterial({ color: 0x161a1e, roughness: 0.6 });
+          cyl(eg, 0.088, 0.088, 0.44, 12, red, 0, 0.22, 0);
+          var dome = new THREE.Mesh(new THREE.SphereGeometry(0.088, 12, 8), red);
+          dome.position.set(0, 0.44, 0); dome.scale.set(1, 0.55, 1); eg.add(dome);
+          cyl(eg, 0.09, 0.09, 0.11, 12, new THREE.MeshStandardMaterial({ color: 0xd8dce0, roughness: 0.6 }), 0, 0.24, 0);
+          cyl(eg, 0.022, 0.026, 0.07, 8, dark, 0, 0.51, 0);
+          box(eg, 0.09, 0.018, 0.022, dark, 0.045, 0.54, 0, 0, 0, 0.18);
+          box(eg, 0.024, 0.3, 0.024, dark, -0.1, 0.34, 0.02, 0, 0, -0.12);
+          return eg;
+        }
+        function makeFigure(parent, x, y, z, ry, scaleH) {
+          var fg = new THREE.Group();
+          fg.position.set(x, y, z); fg.rotation.y = ry || 0;
+          var s = (scaleH || 1) * 1.12;
+          var dark = new THREE.MeshBasicMaterial({ color: 0x040508 });
+          var coat = new THREE.MeshStandardMaterial({ color: 0x090b10, roughness: 0.94, metalness: 0.05 });
+          var skin = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.82 });
+          var hair = new THREE.MeshStandardMaterial({ color: 0x060709, roughness: 0.98 });
+
+          // 足元の柔らかい接地影（浮き防止）
+          plane(fg, 0.88, 0.88, new THREE.MeshBasicMaterial({ map: shadowBlobTex, transparent: true, opacity: 0.9, depthWrite: false }), 0, 0.014, 0, -Math.PI / 2, 0, 0);
+
+          // 異常に細い脚＋裾の長いコート
+          cyl(fg, 0.072, 0.052, 0.92 * s, 10, dark, -0.1, 0.46 * s, 0);
+          cyl(fg, 0.072, 0.052, 0.92 * s, 10, dark, 0.1, 0.46 * s, 0);
+          cyl(fg, 0.17, 0.27, 0.92 * s, 12, coat, 0, 0.96 * s, 0);
+          // なで肩＋やや前傾の上半身
+          var torso = new THREE.Group(); torso.position.set(0, 1.38 * s, 0); torso.rotation.x = 0.09;
+          var chest = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.16, 0.46 * s, 10), coat);
+          chest.scale.set(1.05, 1, 0.62); chest.position.y = -0.12 * s; torso.add(chest);
+          // 異様に長く垂れ下がる両腕と指
+          var lArm = new THREE.Group(); lArm.position.set(-0.22, 0.06 * s, 0); lArm.rotation.z = 0.08;
+          cyl(lArm, 0.044, 0.032, 0.56 * s, 8, dark, 0, -0.28 * s, 0);
+          cyl(lArm, 0.032, 0.022, 0.56 * s, 8, skin, 0, -0.82 * s, 0.03, -0.08, 0, 0);
+          for (var fi = -1; fi <= 1; fi++) {
+            cyl(lArm, 0.008, 0.004, 0.13 * s, 5, skin, fi * 0.015, -1.14 * s, 0.06, -0.18, 0, fi * 0.08);
+          }
+          torso.add(lArm);
+          var rArm = new THREE.Group(); rArm.position.set(0.22, 0.06 * s, 0); rArm.rotation.z = -0.08;
+          cyl(rArm, 0.044, 0.032, 0.56 * s, 8, dark, 0, -0.28 * s, 0);
+          cyl(rArm, 0.032, 0.022, 0.56 * s, 8, skin, 0, -0.82 * s, 0.03, -0.08, 0, 0);
+          for (var fj = -1; fj <= 1; fj++) {
+            cyl(rArm, 0.008, 0.004, 0.13 * s, 5, skin, fj * 0.015, -1.14 * s, 0.06, -0.18, 0, fj * 0.08);
+          }
+          torso.add(rArm);
+
+          // 細い首＋カメラ方向へ折れ曲がって追尾する頭部
+          var neck = cyl(torso, 0.048, 0.056, 0.19 * s, 8, skin, 0, 0.18 * s, 0.02);
+          var headPivot = new THREE.Group(); headPivot.position.set(0, 0.25 * s, 0.03);
+          var skull = new THREE.Mesh(new THREE.SphereGeometry(0.13, 14, 12), skin);
+          skull.scale.set(0.86, 1.18, 0.94); skull.position.y = 0.09 * s; headPivot.add(skull);
+          // 濡れて垂れた黒髪シルエット
+          var hairCap = new THREE.Mesh(new THREE.SphereGeometry(0.138, 12, 10), hair);
+          hairCap.scale.set(0.92, 1.16, 1.0); hairCap.position.set(0, 0.11 * s, -0.032); headPivot.add(hairCap);
+          box(headPivot, 0.05, 0.34 * s, 0.04, hair, -0.115, 0.01 * s, 0.02, 0.08, 0, 0.06);
+          box(headPivot, 0.05, 0.31 * s, 0.04, hair, 0.115, 0.02 * s, 0.02, 0.08, 0, -0.06);
+          // 落ち窪んだ眼窩＋ピンホールの冷たい瞳＋暗い口元の裂け影
+          plane(headPivot, 0.062, 0.046, dark, -0.046, 0.11 * s, 0.116);
+          plane(headPivot, 0.062, 0.046, dark, 0.046, 0.11 * s, 0.116);
+          var eyeM = new THREE.MeshBasicMaterial({ color: 0xe6f2ff });
+          plane(headPivot, 0.017, 0.015, eyeM, -0.046, 0.11 * s, 0.121);
+          plane(headPivot, 0.017, 0.015, eyeM, 0.046, 0.11 * s, 0.121);
+          plane(headPivot, 0.072, 0.022, dark, 0, 0.018 * s, 0.112, 0, 0, 0.06);
+          torso.add(headPivot);
+
+          fg.add(torso);
+          fg.userData = {
+            headPivot: headPivot, lArm: lArm, rArm: rArm, neck: neck,
+            baseRy: ry || 0, ph: Math.random() * 100, snapTimer: 0, targetRoll: 0.34, wasVis: false
+          };
+          fg.visible = false; parent.add(fg); allPersons.push(fg); return fg;
+        }
+        function makeOfficeChair(parent, x, z, ry) {
+          var ch = new THREE.Group(); ch.position.set(x, 0, z); ch.rotation.y = ry || 0;
+          var metal = new THREE.MeshStandardMaterial({ color: 0x262c34, metalness: 0.5, roughness: 0.45 });
+          var pad = new THREE.MeshStandardMaterial({ color: 0x1d232b, roughness: 0.8 });
+          for (var i = 0; i < 5; i++) {
+            var a = (i / 5) * Math.PI * 2;
+            box(ch, 0.04, 0.03, 0.28, metal, Math.sin(a) * 0.14, 0.045, Math.cos(a) * 0.14, 0, a, 0);
+          }
+          cyl(ch, 0.03, 0.03, 0.42, 8, metal, 0, 0.24, 0);
+          box(ch, 0.46, 0.07, 0.46, pad, 0, 0.46, 0);
+          box(ch, 0.05, 0.34, 0.04, metal, 0, 0.62, -0.22);
+          box(ch, 0.44, 0.46, 0.07, pad, 0, 0.82, -0.24, -0.08, 0, 0);
+          box(ch, 0.04, 0.22, 0.28, metal, -0.24, 0.58, 0.02);
+          box(ch, 0.04, 0.22, 0.28, metal, 0.24, 0.58, 0.02);
+          parent.add(ch); return ch;
+        }
+        function regLight(arr, obj, origHex) { arr.push({ obj: obj, orig: origHex }); }
+
+        var roomStates = [];
+        var clockHourHand = null, clockMinHand = null;
+
+        // ============================================================
+        // CAM-01 受付カウンター
+        // ============================================================
+        function buildReception() {
+          var g = new THREE.Group(), fl = [], ltList = [], matList = [];
+          shell(g, 8, 7, 3.1,
+            new THREE.MeshStandardMaterial({ map: texGrid('#222a33','#0e1319',3,3,1), roughness: 0.55 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#2b333c','#1d242c',2,1,2), roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#1b1f25','#0f1217',3,3,3), roughness: 0.95 }));
+          g.add(new THREE.HemisphereLight(0x3a5270, 0x0b0e13, 0.46));
+          addLamp(g, fl, 1.4, 3.1, 0.8, 0, 'steady', 0xcfe8ff, 0.88, 11);
+          addLamp(g, fl, -1.6, 3.1, -1.2, 0, 'broken', 0xd8edff, 1.15, 12);
+          addDetector(g, 2.2, 3.1, 1.2);
+          // 天井エアコン吹き出し口
+          var acM = new THREE.MeshStandardMaterial({ color: 0x3b424a, roughness: 0.65 });
+          var acIn = new THREE.MeshStandardMaterial({ color: 0x101418, roughness: 0.9 });
+          box(g, 0.86, 0.04, 0.86, acM, 1.45, 3.08, -1.4);
+          box(g, 0.66, 0.045, 0.66, acIn, 1.45, 3.076, -1.4);
+          box(g, 0.28, 0.05, 0.28, acM, 1.45, 3.07, -1.4);
+
+          // 看板
+          var signMat = new THREE.MeshBasicMaterial({ map: texSign('コミック＆ネット 蒼月','INTERNET & MANGA CAFE','#06182c','#74ccff','#3a9ee8',640,180) });
+          plane(g, 3.0, 0.86, signMat, -0.4, 2.26, -3.47); regLight(matList, signMat, 0xffffff);
+          var sl = new THREE.PointLight(0x45a3ff, 1.15, 8.5, 1.7); sl.position.set(-0.4, 2.2, -2.8); g.add(sl); regLight(ltList, sl, 0x45a3ff);
+
+          // 壁時計（ゲーム内時刻に連動して針が回転）
+          var clk = new THREE.Group(); clk.position.set(2.02, 2.38, -3.45);
+          cyl(clk, 0.26, 0.26, 0.05, 24, new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.45 }), 0, 0, 0, Math.PI / 2, 0, 0);
+          plane(clk, 0.46, 0.46, new THREE.MeshBasicMaterial({ map: texClockFace(), transparent: true }), 0, 0, 0.028);
+          clockHourHand = new THREE.Group(); clockHourHand.position.set(0, 0, 0.036);
+          box(clockHourHand, 0.022, 0.12, 0.008, new THREE.MeshBasicMaterial({ color: 0x12161b }), 0, 0.05, 0);
+          clk.add(clockHourHand);
+          clockMinHand = new THREE.Group(); clockMinHand.position.set(0, 0, 0.042);
+          box(clockMinHand, 0.014, 0.175, 0.008, new THREE.MeshBasicMaterial({ color: 0x1b222a }), 0, 0.075, 0);
+          clk.add(clockMinHand);
+          cyl(clk, 0.018, 0.018, 0.016, 10, new THREE.MeshBasicMaterial({ color: 0xb0282c }), 0, 0, 0.044, Math.PI / 2, 0, 0);
+          g.add(clk);
+
+          // ポスター（料金表＋防犯案内）
+          plane(g, 0.9, 1.18, new THREE.MeshStandardMaterial({ map: texPoster('深夜パック料金',['3時間 .... 980円','6時間 ... 1,480円','9時間 ... 1,980円','全席フリードリンク','シャワー利用可'], '#101c28', '#236fa8', '#4d82a8'), roughness: 0.78 }), 2.02, 1.38, -3.46);
+          plane(g, 0.84, 1.1, new THREE.MeshStandardMaterial({ map: texPoster('防犯カメラ作動中',['24時間録画監視中','未成年者の深夜入場','法律により禁止','泥酔者の入店お断り'], '#1b1616', '#9e282d', '#704444'), roughness: 0.8 }), -3.96, 1.56, -1.25, 0, Math.PI / 2, 0);
+
+          // カウンター本体
+          box(g, 3.8, 1.0, 0.78, new THREE.MeshStandardMaterial({ color: 0x3b2c22, roughness: 0.7 }), -0.35, 0.5, -0.65);
+          box(g, 3.9, 0.06, 0.88, new THREE.MeshStandardMaterial({ color: 0x252c34, roughness: 0.4 }), -0.35, 1.03, -0.65);
+          var scrMat = new THREE.MeshBasicMaterial({ map: texSign('SOGETSU POS','座席管理 101-108','#07182c','#7ce0ff','#2f8ed6',320,200) });
+          regLight(matList, scrMat, 0xffffff);
+          [-0.9, -0.25].forEach(function (mx, i) {
+            box(g, 0.56, 0.36, 0.04, new THREE.MeshStandardMaterial({ color: 0x101419 }), mx, 1.3, -0.75, 0, i === 0 ? 0.2 : -0.14, 0);
+            plane(g, 0.5, 0.3, scrMat, mx + (i === 0 ? 0.01 : -0.01), 1.3, -0.72, 0, i === 0 ? 0.2 : -0.14, 0);
+            box(g, 0.14, 0.18, 0.06, new THREE.MeshStandardMaterial({ color: 0x181d24 }), mx, 1.13, -0.78);
+          });
+          var pcL = new THREE.PointLight(0x4ea8ff, 1.9, 6.2, 1.8); pcL.position.set(-0.58, 1.48, -0.2); g.add(pcL); regLight(ltList, pcL, 0x4ea8ff);
+          var fg0 = floorGlow(g, -0.6, 0.25, 3.0, 2.2, 0x3b9eff, 0.38); regLight(matList, fg0, 0xffffff);
+
+          // 飛沫防止アクリル板（薄く透過させて背後の異変視認性を確保）
+          var acrM = new THREE.MeshBasicMaterial({ color: 0xaadfff, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false });
+          var acrFrame = new THREE.MeshStandardMaterial({ color: 0x627380, metalness: 0.6, roughness: 0.35 });
+          [-1.34, -0.52].forEach(function (ax) {
+            plane(g, 0.78, 0.56, acrM, ax, 1.42, -0.26);
+            box(g, 0.8, 0.02, 0.02, acrFrame, ax, 1.7, -0.26);
+            box(g, 0.03, 0.64, 0.08, acrFrame, ax - 0.39, 1.38, -0.26);
+            box(g, 0.03, 0.64, 0.08, acrFrame, ax + 0.39, 1.38, -0.26);
+          });
+
+          // カウンター上の小物（消毒ボトル・受付ベル・伝票トレイ・ペン立て）
+          var whiteM = new THREE.MeshStandardMaterial({ color: 0xcad3da, roughness: 0.45 });
+          cyl(g, 0.042, 0.046, 0.18, 10, whiteM, -1.86, 1.15, -0.44);
+          cyl(g, 0.015, 0.018, 0.05, 8, new THREE.MeshStandardMaterial({ color: 0x2a699e }), -1.86, 1.26, -0.44);
+          box(g, 0.05, 0.014, 0.018, new THREE.MeshStandardMaterial({ color: 0x2a699e }), -1.84, 1.28, -0.44);
+          cyl(g, 0.05, 0.062, 0.042, 12, new THREE.MeshStandardMaterial({ color: 0xb7a063, metalness: 0.75, roughness: 0.25 }), -1.42, 1.08, -0.42);
+          cyl(g, 0.012, 0.012, 0.025, 8, new THREE.MeshStandardMaterial({ color: 0x1a1d20 }), -1.42, 1.11, -0.42);
+          box(g, 0.26, 0.04, 0.2, new THREE.MeshStandardMaterial({ color: 0x212932 }), -1.7, 1.08, -0.78);
+          box(g, 0.2, 0.024, 0.14, new THREE.MeshStandardMaterial({ color: 0xd0d4cf }), -1.7, 1.11, -0.78, 0, 0.08, 0);
+          cyl(g, 0.036, 0.036, 0.1, 10, new THREE.MeshStandardMaterial({ color: 0x364452 }), -1.36, 1.11, -0.78);
+          cyl(g, 0.008, 0.008, 0.15, 6, new THREE.MeshStandardMaterial({ color: 0xa63a3a }), -1.35, 1.16, -0.79, 0.18, 0, 0.14);
+
+          // スタッフ椅子（カウンター裏・personやghostと離した左寄り）
+          makeOfficeChair(g, -1.42, -1.68, 0.42);
+
+          // レジ・待合ベンチ・ゴミ箱・傘立て・入口マット
+          var normalReg = box(g, 0.42, 0.24, 0.38, new THREE.MeshStandardMaterial({ color: 0x1a1e24 }), 0.72, 1.18, -0.65);
+          box(g, 1.8, 0.44, 0.52, new THREE.MeshStandardMaterial({ color: 0x243342, roughness: 0.72 }), 1.2, 0.22, 1.85);
+          box(g, 1.8, 0.06, 0.54, new THREE.MeshStandardMaterial({ color: 0x2f4354, roughness: 0.65 }), 1.2, 0.46, 1.85);
+          box(g, 0.34, 0.58, 0.28, new THREE.MeshStandardMaterial({ color: 0x353c44, roughness: 0.62 }), 0.02, 0.29, 1.85);
+          box(g, 0.24, 0.04, 0.18, new THREE.MeshStandardMaterial({ color: 0x0a0d10 }), 0.02, 0.585, 1.85);
+          // 傘立て＋傘2本
+          box(g, 0.32, 0.52, 0.26, new THREE.MeshStandardMaterial({ color: 0x2c343d, metalness: 0.4, roughness: 0.5 }), 2.42, 0.26, 1.85);
+          cyl(g, 0.014, 0.014, 0.82, 8, new THREE.MeshStandardMaterial({ color: 0x708294 }), 2.38, 0.42, 1.82, 0.1, 0, 0.08);
+          cyl(g, 0.014, 0.014, 0.78, 8, new THREE.MeshStandardMaterial({ color: 0x242930 }), 2.48, 0.4, 1.88, -0.08, 0, -0.1);
+          plane(g, 1.6, 0.72, new THREE.MeshStandardMaterial({ color: 0x161b20, roughness: 0.98 }), 1.2, 0.012, 2.52, -Math.PI / 2, 0, 0);
+
+          // スタッフ扉
+          plane(g, 0.94, 2.08, new THREE.MeshBasicMaterial({ color: 0x020203 }), -2.9, 1.04, -3.47);
+          var staffHinge = new THREE.Group(); staffHinge.position.set(-3.37, 0, -3.44);
+          box(staffHinge, 0.94, 2.08, 0.08, new THREE.MeshStandardMaterial({ color: 0x242c36 }), 0.47, 1.04, 0);
+          box(staffHinge, 0.1, 0.05, 0.12, new THREE.MeshStandardMaterial({ color: 0x9aa8b4 }), 0.8, 1.0, 0.06);
+          plane(staffHinge, 0.34, 0.12, new THREE.MeshBasicMaterial({ map: texSign('STAFF ONLY','','#182026','#cbd8e2','#526270',160,56) }), 0.47, 1.56, 0.044);
+          g.add(staffHinge);
+
+          var objAnom = new THREE.Group();
+          box(objAnom, 0.58, 0.44, 0.46, new THREE.MeshStandardMaterial({ color: 0x8a6d4b, roughness: 0.9 }), 0.65, 1.28, -0.58, 0, 0.22, 0);
+          box(objAnom, 0.42, 0.36, 0.38, new THREE.MeshStandardMaterial({ color: 0x9b242c }), 0.68, 1.68, -0.56, 0, -0.18, 0);
+          box(objAnom, 0.36, 0.62, 0.32, new THREE.MeshStandardMaterial({ color: 0xd0d8de }), 1.15, 1.37, -0.62, 0, 0.1, 0);
+          objAnom.visible = false; g.add(objAnom);
+
+          var person = makeFigure(g, -0.6, 0, -1.62, 0.65, 1.08);
+          var nvGroup = new THREE.Group();
+          nvPlane(nvGroup, 2.8, 1.1, texNvHandsText('見ルナ', [[80, 128, 0.9, -0.2], [430, 132, 0.95, 0.24]], 512, 220), -0.4, 1.48, -3.42, 0, 0, 0, 0.95);
+          nvPlane(nvGroup, 2.6, 0.82, texNvHandsText('', [[95, 110, 0.95, -0.15], [260, 92, 0.85, 0.1], [420, 118, 0.9, 0.28]], 512, 200), -0.25, 0.54, -0.23, 0, 0, 0, 0.9);
+          var ghost = makeGhost(nvGroup, -0.2, 0, -1.28, 0.65, 1.08);
+          nvGroup.visible = false; g.add(nvGroup);
+
+          var dust = addDust(g, 7.6, 6.6, 3.0, 68, 101);
+          return {
+            group: g, fl: fl, dust: dust, rollOffset: 0, fovOffset: 0, nvActive: false,
+            setAnom: function (cat, on) {
+              if (cat === 'obj') { objAnom.visible = on; normalReg.visible = !on; }
+              else if (cat === 'light') {
+                fl.forEach(function (f) { var hx = on ? 0xff2233 : f.orig; f.c.setHex(hx); f.lt.color.setHex(hx); });
+                ltList.forEach(function (it) { it.obj.color.setHex(on ? 0xff2030 : it.orig); });
+                matList.forEach(function (it) { it.obj.color.setHex(on ? 0xff3040 : it.orig); });
+              } else if (cat === 'person') { person.visible = on; }
+              else if (cat === 'cam') { staffHinge.rotation.y = on ? -1.15 : 0; this.rollOffset = on ? 0.13 : 0; this.fovOffset = on ? -7 : 0; }
+              else if (cat === 'nv') { this.nvActive = on; nvGroup.visible = on && nvOn; }
+            },
+            syncNv: function (on) { nvGroup.visible = this.nvActive && on; },
+            animAnom: function (t, isNv) {
+              if (person.visible) person.rotation.y = 0.65 + Math.sin(t * 1.4) * 0.08;
+              if (this.nvActive && isNv) ghost.rotation.y = 0.65 + Math.sin(t * 2.2) * 0.12;
+            }
+          };
+        }
+
+        // ============================================================
+        // CAM-02 個室ブース通路
+        // ============================================================
+        function buildBooths() {
+          var g = new THREE.Group(), fl = [], ltList = [], matList = [];
+          shell(g, 4, 13, 2.9,
+            new THREE.MeshStandardMaterial({ map: texGrid('#18202a','#111822',2,7,11), roughness: 0.95 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#252b34','#171d24',1,1,12), roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#1b1f25','#101418',2,6,13), roughness: 0.95 }));
+          g.add(new THREE.HemisphereLight(0x28405c, 0x05080c, 0.38));
+          addLamp(g, fl, 0, 2.9, 3.2, Math.PI / 2, 'steady', 0xcde3ff, 0.72, 9.5);
+          addLamp(g, fl, 0, 2.9, -0.6, Math.PI / 2, 'broken', 0xd6e8ff, 1.0, 10.5);
+          addLamp(g, fl, 0, 2.9, -4.4, Math.PI / 2, 'subtle', 0x9ac6ef, 0.5, 8.5);
+          addDetector(g, -0.62, 2.9, 1.2);
+          addDetector(g, 0.62, 2.9, -2.5);
+
+          // 天井沿いの配管＆床のガイドライン
+          var pipeM = new THREE.MeshStandardMaterial({ color: 0x3b434b, metalness: 0.55, roughness: 0.45 });
+          cyl(g, 0.035, 0.035, 12.6, 8, pipeM, -1.16, 2.75, 0, Math.PI / 2, 0, 0);
+          cyl(g, 0.035, 0.035, 12.6, 8, pipeM, 1.16, 2.75, 0, Math.PI / 2, 0, 0);
+          var guideM = new THREE.MeshBasicMaterial({ color: 0x2c4a5e, transparent: true, opacity: 0.5 });
+          plane(g, 0.04, 12.2, guideM, -1.18, 0.012, 0, -Math.PI / 2, 0, 0);
+          plane(g, 0.04, 12.2, guideM, 1.18, 0.012, 0, -Math.PI / 2, 0, 0);
+
+          var pMat = new THREE.MeshStandardMaterial({ color: 0x2a2523, roughness: 0.8 });
+          var dMat = new THREE.MeshStandardMaterial({ color: 0x1c222a, roughness: 0.65 });
+          var handleM = new THREE.MeshStandardMaterial({ color: 0x95a1ad, metalness: 0.72, roughness: 0.35 });
+          var extraDoors = [];
+          for (var i = 0; i < 4; i++) {
+            var zc = 3.1 - i * 2.35;
+            [-1, 1].forEach(function (side) {
+              var num = (side === -1 ? 101 : 105) + i;
+              var wx = side * 1.38;
+              box(g, 0.95, 2.1, 0.08, pMat, side * 1.5, 1.05, zc - 1.14);
+              box(g, 0.1, 2.1, 2.26, pMat, wx, 1.05, zc);
+              var ajar = num === 106;
+              var dg = new THREE.Group(); dg.position.set(wx - side * 0.02, 0, zc - 0.4);
+              if (ajar) dg.rotation.y = side * 0.34;
+              box(dg, 0.06, 1.95, 0.84, dMat, 0, 0.975, 0.42);
+              // ドア取っ手
+              box(dg, 0.05, 0.03, 0.12, handleM, -side * 0.055, 0.96, 0.71);
+              if (num === 102 || num === 107) extraDoors.push({ dg: dg, side: side });
+              var occupied = (num === 102 || num === 104 || num === 105 || num === 106);
+              if (occupied) {
+                var col = num === 104 ? 0xffaa4d : 0x56aaff;
+                var sm = new THREE.MeshBasicMaterial({ color: col });
+                plane(dg, 0.14, 0.54, sm, -side * 0.032, 1.38, 0.42, 0, -side * Math.PI / 2, 0);
+                regLight(matList, sm, col);
+                var tm = new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: ajar ? 0.52 : 0.28, side: THREE.DoubleSide });
+                plane(g, 1.5, 0.5, tm, wx + side * 0.08, 2.36, zc, 0, -side * Math.PI / 2, 0);
+                regLight(matList, tm, col);
+                if (ajar) {
+                  var lk = new THREE.PointLight(0x4ea8ff, 1.9, 6.5, 1.7); lk.position.set(wx + side * 0.18, 1.25, zc + 0.1); g.add(lk); regLight(ltList, lk, 0x4ea8ff);
+                  var fg1 = floorGlow(g, wx - side * 0.72, zc + 0.3, 2.2, 1.9, 0x45a3ff, 0.52); regLight(matList, fg1, 0xffffff);
+                }
+              }
+              g.add(dg);
+              plane(g, 0.26, 0.12, new THREE.MeshBasicMaterial({ map: texSign(String(num),'','#0a1622','#8cd6ff','#2c5b7d',128,64) }), wx - side * 0.06, 1.88, zc - 0.75, 0, -side * Math.PI / 2, 0);
+              // 使用状況インジケータランプ
+              var lampC = occupied ? (num === 104 ? 0xffaa4d : 0xdd4242) : 0x35b36d;
+              box(g, 0.03, 0.05, 0.09, new THREE.MeshBasicMaterial({ color: lampC }), wx - side * 0.06, 1.66, zc - 0.75);
+            });
+          }
+          var sgnMat = new THREE.MeshBasicMaterial({ map: texSign('個室ブース 101-108','PRIVATE BOOTH','#0b1926','#98e0ff','#3a7da8',512,128) });
+          plane(g, 1.7, 0.4, sgnMat, 0, 2.38, 1.8); regLight(matList, sgnMat, 0xffffff);
+
+          // 奥の突き当たりポスター＆カーブミラー＋手前の静粛ポスター
+          plane(g, 0.74, 0.96, new THREE.MeshStandardMaterial({ map: texPoster('非常時のご案内',['避難経路は右手','奥の非常口へ','エレベーター使用不可','火元発見時は受付へ'], '#12221a', '#1b7a46', '#469e6d'), roughness: 0.8 }), 0, 1.48, -6.46);
+          cyl(g, 0.22, 0.22, 0.04, 18, new THREE.MeshStandardMaterial({ color: 0x62707a, metalness: 0.8, roughness: 0.18 }), -0.58, 2.42, -6.43, Math.PI / 2, 0, 0);
+          plane(g, 0.72, 0.94, new THREE.MeshStandardMaterial({ map: texPoster('個室ご利用マナー',['お静かにご利用下さい','通話・動画音量は控えめに','飲食ゴミは廊下箱へ','無断延長はご遠慮下さい'], '#121b26', '#2b5f8c', '#4a7a9e'), roughness: 0.8 }), -1.96, 1.46, 4.75, 0, Math.PI / 2, 0);
+
+          // 手前の返却コミックワゴン（左脇・通路の視線を邪魔しない位置）
+          var wg = new THREE.Group(); wg.position.set(-1.04, 0, 3.85);
+          var wSteel = new THREE.MeshStandardMaterial({ color: 0x6e7b86, metalness: 0.55, roughness: 0.4 });
+          box(wg, 0.42, 0.04, 0.62, wSteel, 0, 0.12, 0);
+          box(wg, 0.42, 0.04, 0.62, wSteel, 0, 0.46, 0);
+          box(wg, 0.42, 0.04, 0.62, wSteel, 0, 0.78, 0);
+          [[-0.19,-0.29],[0.19,-0.29],[-0.19,0.29],[0.19,0.29]].forEach(function (p) {
+            box(wg, 0.03, 0.84, 0.03, wSteel, p[0], 0.44, p[1]);
+          });
+          box(wg, 0.24, 0.18, 0.16, new THREE.MeshStandardMaterial({ color: 0x3b6085 }), -0.04, 0.57, -0.1, 0, 0.15, 0);
+          box(wg, 0.22, 0.16, 0.14, new THREE.MeshStandardMaterial({ color: 0x9c4542 }), 0.05, 0.56, 0.12, 0, -0.2, 0);
+          g.add(wg);
+
+          // 手前右脇の小型ゴミ箱＋空気清浄機
+          box(g, 0.34, 0.56, 0.28, new THREE.MeshStandardMaterial({ color: 0x323942 }), 1.06, 0.28, 3.82);
+          box(g, 0.24, 0.03, 0.18, new THREE.MeshStandardMaterial({ color: 0x0b0e12 }), 1.06, 0.565, 3.82);
+          box(g, 0.3, 0.66, 0.24, new THREE.MeshStandardMaterial({ color: 0xb0b8bf, roughness: 0.45 }), 1.08, 0.33, 4.24);
+          box(g, 0.24, 0.04, 0.04, new THREE.MeshBasicMaterial({ color: 0x45a3ff }), 0.96, 0.58, 4.24);
+
+          var objAnom = new THREE.Group();
+          var cm = new THREE.MeshStandardMaterial({ color: 0x1e242c, roughness: 0.7 });
+          box(objAnom, 0.62, 0.08, 0.62, cm, 0.0, 0.52, 0.5);
+          box(objAnom, 0.6, 0.72, 0.08, cm, 0.0, 0.9, 0.78, 0.12, 0, 0);
+          box(objAnom, 0.08, 0.48, 0.08, cm, 0.0, 0.24, 0.5);
+          box(objAnom, 0.45, 0.52, 0.36, new THREE.MeshStandardMaterial({ color: 0x9e3a38 }), -0.45, 0.26, 0.9, 0, 0.35, 0);
+          objAnom.visible = false; g.add(objAnom);
+
+          var person = makeFigure(g, 0.06, 0, -1.35, 0, 1.05);
+          var nvGroup = new THREE.Group();
+          nvPlane(nvGroup, 1.7, 5.2, texNvFootprints(6, false), 0, 0.03, 1.4, -Math.PI / 2, 0, 0, 0.94);
+          var ghost = makeGhost(nvGroup, 0.05, 0, 0.55, 0, 1.06);
+          nvGroup.visible = false; g.add(nvGroup);
+
+          var dust = addDust(g, 3.4, 11.4, 2.8, 72, 202);
+          return {
+            group: g, fl: fl, dust: dust, rollOffset: 0, fovOffset: 0, nvActive: false,
+            setAnom: function (cat, on) {
+              if (cat === 'obj') objAnom.visible = on;
+              else if (cat === 'light') {
+                fl.forEach(function (f) { var hx = on ? 0xff1f30 : f.orig; f.c.setHex(hx); f.lt.color.setHex(hx); });
+                ltList.forEach(function (it) { it.obj.color.setHex(on ? 0xff1f30 : it.orig); });
+                matList.forEach(function (it) { it.obj.color.setHex(on ? 0xff2838 : it.orig); });
+              } else if (cat === 'person') { person.visible = on; }
+              else if (cat === 'cam') {
+                extraDoors.forEach(function (e) { e.dg.rotation.y = on ? -e.side * 0.72 : 0; });
+                this.rollOffset = on ? -0.14 : 0; this.fovOffset = on ? -7 : 0;
+              } else if (cat === 'nv') { this.nvActive = on; nvGroup.visible = on && nvOn; }
+            },
+            syncNv: function (on) { nvGroup.visible = this.nvActive && on; },
+            animAnom: function (t, isNv) {
+              if (person.visible) person.position.x = 0.06 + Math.sin(t * 0.9) * 0.04;
+              if (this.nvActive && isNv) ghost.position.x = 0.05 + Math.sin(t * 2.1) * 0.08;
+            }
+          };
+        }
+
+        // ============================================================
+        // CAM-03 ドリンクバー・自販機
+        // ============================================================
+        function buildDrinkBar() {
+          var g = new THREE.Group(), fl = [], ltList = [], matList = [];
+          shell(g, 7.4, 7, 3.0,
+            new THREE.MeshStandardMaterial({ map: texGrid('#262b31','#111519',4,4,21), roughness: 0.38 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#2c3037','#1e2228',2,1,22), roughness: 0.88 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#1b1f25','#101318',3,3,23), roughness: 0.95 }));
+          g.add(new THREE.HemisphereLight(0x3a4a5e, 0x0d0b0a, 0.42));
+          addLamp(g, fl, -1.2, 3.0, 0.9, 0, 'broken', 0xd6ecff, 0.9, 10);
+          addLamp(g, fl, 1.4, 3.0, -1.4, 0, 'steady', 0xc9e2ff, 0.65, 9);
+          addDetector(g, 0.3, 3.0, 0.8);
+
+          // 天井換気ダクト
+          var ductM = new THREE.MeshStandardMaterial({ color: 0x525a62, metalness: 0.55, roughness: 0.45 });
+          box(g, 3.6, 0.24, 0.38, ductM, -1.4, 2.88, -2.9);
+
+          var steel = new THREE.MeshStandardMaterial({ color: 0x7d8a96, metalness: 0.7, roughness: 0.35 });
+          box(g, 3.2, 0.92, 0.85, new THREE.MeshStandardMaterial({ color: 0x22262c }), -1.55, 0.46, -2.95);
+          box(g, 3.28, 0.06, 0.92, steel, -1.55, 0.95, -2.95);
+          box(g, 1.4, 0.88, 0.56, steel, -1.9, 1.42, -3.0);
+          var hdrMat = new THREE.MeshBasicMaterial({ map: texSign('DRINK BAR','COLA  MELON  TEA  COFFEE','#0a3d5a','#effcff','#8deeff',512,128) });
+          plane(g, 1.38, 0.34, hdrMat, -1.9, 1.66, -2.71); regLight(matList, hdrMat, 0xffffff);
+          var dl = new THREE.PointLight(0x55d8ff, 1.7, 7.2, 1.7); dl.position.set(-1.75, 1.7, -2.1); g.add(dl); regLight(ltList, dl, 0x55d8ff);
+          var fg2a = floorGlow(g, -1.75, -1.7, 3.2, 2.4, 0x3ec8ff, 0.36); regLight(matList, fg2a, 0xffffff);
+
+          // ドリンクバー天板の小物（紙コップタワー・フタケース・シロップ・受け皿マット）
+          var cupM = new THREE.MeshStandardMaterial({ color: 0xe6e8e4, roughness: 0.5 });
+          var lidM = new THREE.MeshStandardMaterial({ color: 0x2a313a, roughness: 0.55 });
+          cyl(g, 0.052, 0.038, 0.34, 12, cupM, -0.92, 1.15, -2.86);
+          cyl(g, 0.052, 0.038, 0.24, 12, cupM, -0.78, 1.1, -2.94);
+          cyl(g, 0.045, 0.036, 0.14, 10, new THREE.MeshStandardMaterial({ color: 0xc24c48 }), -0.74, 1.05, -2.68);
+          box(g, 0.26, 0.28, 0.22, new THREE.MeshStandardMaterial({ color: 0x202730 }), -0.45, 1.12, -2.94);
+          box(g, 0.22, 0.06, 0.14, lidM, -0.45, 1.29, -2.94);
+          // 左端：シロップボトル・マドラー・氷入れ
+          cyl(g, 0.036, 0.038, 0.22, 10, new THREE.MeshStandardMaterial({ color: 0x6b3a22 }), -2.86, 1.09, -2.92);
+          cyl(g, 0.036, 0.038, 0.22, 10, new THREE.MeshStandardMaterial({ color: 0x2b5f42 }), -2.98, 1.09, -2.84);
+          cyl(g, 0.04, 0.04, 0.11, 10, steel, -2.74, 1.035, -2.72);
+          box(g, 1.12, 0.015, 0.22, new THREE.MeshStandardMaterial({ color: 0x15191d, roughness: 0.4 }), -1.9, 0.988, -2.62);
+
+          // 自販機2台
+          var sc = new THREE.MeshStandardMaterial({ color: 0x1c2b3a, roughness: 0.5 });
+          var sh = new THREE.MeshStandardMaterial({ color: 0x36191b, roughness: 0.5 });
+          var vcMat = new THREE.MeshBasicMaterial({ map: texVend(true) }); regLight(matList, vcMat, 0xffffff);
+          var vhMat = new THREE.MeshBasicMaterial({ map: texVend(false) }); regLight(matList, vhMat, 0xffffff);
+          box(g, 1.15, 1.96, 0.78, [sc, sc, sc, sc, vcMat, sc], 1.15, 0.98, -3.0);
+          box(g, 1.15, 1.96, 0.78, [sh, sh, sh, sh, vhMat, sh], 2.4, 0.98, -3.0);
+          var vc = new THREE.PointLight(0x6ecaff, 1.9, 6.8, 1.6); vc.position.set(1.15, 1.35, -2.0); g.add(vc); regLight(ltList, vc, 0x6ecaff);
+          var vh = new THREE.PointLight(0xff7755, 1.5, 6.2, 1.7); vh.position.set(2.4, 1.35, -2.0); g.add(vh); regLight(ltList, vh, 0xff7755);
+          var fg2b = floorGlow(g, 1.15, -1.75, 2.6, 2.4, 0x5cc4ff, 0.42); regLight(matList, fg2b, 0xffffff);
+          var fg2c = floorGlow(g, 2.4, -1.75, 2.5, 2.3, 0xff6e4a, 0.35); regLight(matList, fg2c, 0xffffff);
+
+          // 自販機とドリンクバーの間の分別ゴミ箱（2連）
+          var binM = new THREE.MeshStandardMaterial({ color: 0x2e353d, roughness: 0.6 });
+          box(g, 0.44, 0.82, 0.48, binM, 0.28, 0.41, -2.96);
+          box(g, 0.16, 0.12, 0.04, new THREE.MeshBasicMaterial({ color: 0x1b75bc }), 0.18, 0.72, -2.72);
+          box(g, 0.16, 0.12, 0.04, new THREE.MeshBasicMaterial({ color: 0xb83535 }), 0.38, 0.72, -2.72);
+          plane(g, 0.66, 0.86, new THREE.MeshStandardMaterial({ map: texPoster('ご利用案内',['氷のこぼれに注意','カップは1人1つずつ','空き缶は分別箱へ','持ち帰り禁止'], '#142029', '#1e7ca8', '#4d82a8'), roughness: 0.8 }), 0.25, 2.02, -3.46);
+
+          // 左壁側のミニ棚＆電子レンジ
+          box(g, 0.56, 0.9, 1.05, new THREE.MeshStandardMaterial({ color: 0x3b2f26, roughness: 0.78 }), -3.38, 0.45, -1.0);
+          box(g, 0.44, 0.32, 0.56, new THREE.MeshStandardMaterial({ color: 0xd0d4d8, roughness: 0.45 }), -3.36, 1.06, -1.05);
+          box(g, 0.03, 0.2, 0.34, new THREE.MeshStandardMaterial({ color: 0x12161a, roughness: 0.25 }), -3.13, 1.06, -1.12);
+          box(g, 0.032, 0.06, 0.09, new THREE.MeshBasicMaterial({ color: 0x45d68a }), -3.13, 1.13, -0.84);
+          box(g, 0.24, 0.12, 0.18, new THREE.MeshStandardMaterial({ color: 0xe6e0d4 }), -3.36, 0.96, -0.62);
+
+          // 床の薄い光沢パッチ（こぼれ水反射）
+          plane(g, 0.86, 0.48, new THREE.MeshBasicMaterial({ color: 0x7ec8ff, transparent: true, opacity: 0.08, depthWrite: false }), -1.65, 0.014, -2.18, -Math.PI / 2, 0, 0.18);
+
+          var coneM = new THREE.MeshStandardMaterial({ color: 0xc99c22 });
+          var cone = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.52, 4), coneM);
+          cone.position.set(0.85, 0.26, 0.4); cone.rotation.y = Math.PI / 4; g.add(cone);
+          var extraCones = new THREE.Group();
+          [[-0.4, -0.35, 1.2], [0.25, -0.95, 1.5]].forEach(function (c) {
+            var cc = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.62, 4), coneM);
+            cc.position.set(c[0], 0.31 * c[2], c[1]); cc.scale.setScalar(c[2]); cc.rotation.y = Math.PI / 4; extraCones.add(cc);
+          });
+          extraCones.visible = false; g.add(extraCones);
+
+          var person = makeFigure(g, -1.6, 0, -2.0, 0.45, 1.0);
+          var nvGroup = new THREE.Group();
+          nvPlane(nvGroup, 1.1, 1.5, texNvHandsText('帰レ', [[120, 72, 0.88, -0.15], [380, 170, 0.9, 0.22]], 512, 280), 1.15, 1.22, -2.57, 0, 0, 0, 0.96);
+          nvPlane(nvGroup, 1.1, 1.5, texNvHandsText('ナイ', [[130, 165, 0.85, -0.3], [360, 82, 0.95, 0.14]], 512, 280), 2.4, 1.22, -2.57, 0, 0, 0, 0.96);
+          nvPlane(nvGroup, 2.3, 2.2, texNvHandsText('', [[140, 100, 0.8, 0.4], [320, 150, 0.95, -0.5], [220, 200, 0.8, 0.1]], 512, 280), -0.55, 0.03, -0.55, -Math.PI / 2, 0, 0, 0.88);
+          var ghost = makeGhost(nvGroup, -0.95, 0, -1.55, 0.55, 0.92);
+          nvGroup.visible = false; g.add(nvGroup);
+
+          var dust = addDust(g, 6.8, 6.4, 2.9, 64, 303);
+          return {
+            group: g, fl: fl, dust: dust, rollOffset: 0, fovOffset: 0, nvActive: false,
+            setAnom: function (cat, on) {
+              if (cat === 'obj') { cone.scale.setScalar(on ? 2.2 : 1); cone.position.y = on ? 0.57 : 0.26; extraCones.visible = on; }
+              else if (cat === 'light') {
+                fl.forEach(function (f) { var hx = on ? 0xff2035 : f.orig; f.c.setHex(hx); f.lt.color.setHex(hx); });
+                ltList.forEach(function (it) { it.obj.color.setHex(on ? 0xff2035 : it.orig); });
+                matList.forEach(function (it) { it.obj.color.setHex(on ? 0xff2c40 : it.orig); });
+              } else if (cat === 'person') { person.visible = on; }
+              else if (cat === 'cam') { this.rollOffset = on ? 0.2 : 0; this.fovOffset = on ? -14 : 0; }
+              else if (cat === 'nv') { this.nvActive = on; nvGroup.visible = on && nvOn; }
+            },
+            syncNv: function (on) { nvGroup.visible = this.nvActive && on; },
+            animAnom: function (t, isNv) {
+              if (this.nvActive && isNv) ghost.rotation.y = 0.55 + Math.sin(t * 1.9) * 0.1;
+            }
+          };
+        }
+
+        // ============================================================
+        // CAM-04 コミック棚通路
+        // ============================================================
+        function buildManga() {
+          var g = new THREE.Group(), fl = [], ltList = [];
+          shell(g, 5.2, 12, 3.0,
+            new THREE.MeshStandardMaterial({ map: texGrid('#1c1e24','#14161b',2,6,31), roughness: 0.96 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#24262b','#18191e',1,1,32), roughness: 0.92 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#1b1f25','#101318',2,6,33), roughness: 0.95 }));
+          g.add(new THREE.HemisphereLight(0x2d3542, 0x050608, 0.36));
+          addLamp(g, fl, 0, 3.0, 2.9, Math.PI / 2, 'subtle', 0xdde5f2, 0.8, 9.5);
+          addLamp(g, fl, 0, 3.0, -0.6, Math.PI / 2, 'broken', 0xd3e4ff, 0.98, 10);
+          addLamp(g, fl, 0, 3.0, -4.1, Math.PI / 2, 'subtle', 0x9db4cc, 0.55, 8.5);
+          addDetector(g, 0.56, 3.0, 1.1);
+          box(g, 0.16, 0.05, 11.2, new THREE.MeshStandardMaterial({ color: 0x3b424a, metalness: 0.5 }), -0.82, 2.86, 0);
+
+          var bodyM = new THREE.MeshStandardMaterial({ color: 0x1e1d22, roughness: 0.82 });
+          var st = [texManga(101), texManga(202), texManga(303)];
+          [-1, 1].forEach(function (side, si) {
+            var rx = side * 1.5;
+            box(g, 0.72, 2.38, 10.6, bodyM, rx, 1.19, -0.35);
+            for (var row = 0; row < 6; row++) {
+              var sm = new THREE.MeshStandardMaterial({ map: st[(row + si) % st.length], roughness: 0.78 });
+              for (var seg = 0; seg < 4; seg++) {
+                plane(g, 2.46, 0.3, sm, rx - side * 0.366, 0.28 + row * 0.36, 3.55 - seg * 2.55, 0, -side * Math.PI / 2, 0);
+              }
+            }
+            plane(g, 0.68, 0.22, new THREE.MeshBasicMaterial({ map: texSign(side === -1 ? 'ホラー・怪奇' : '青年コミック','','#121b26','#d8f0ff','#4b7b9e',256,84), side: THREE.DoubleSide }), rx - side * 0.7, 2.18, 0.8);
+            plane(g, 0.68, 0.22, new THREE.MeshBasicMaterial({ map: texSign(side === -1 ? 'SF・ミステリー' : '文庫・雑誌','','#182028','#cce6f7','#436c8a',256,84), side: THREE.DoubleSide }), rx - side * 0.7, 2.18, -2.2);
+          });
+
+          // 棚上の在庫段ボール
+          var cbM = new THREE.MeshStandardMaterial({ color: 0x6e5940, roughness: 0.92 });
+          box(g, 0.46, 0.28, 0.56, cbM, -1.46, 2.52, -2.4, 0, 0.14, 0);
+          box(g, 0.42, 0.24, 0.48, cbM, 1.48, 2.5, 1.9, 0, -0.1, 0);
+
+          // 奥の二段踏み台（ステップスツール）
+          var stp = new THREE.Group(); stp.position.set(0.25, 0, -4.3); stp.rotation.y = 0.22;
+          var alM = new THREE.MeshStandardMaterial({ color: 0x5c6b78, metalness: 0.58, roughness: 0.4 });
+          var padM = new THREE.MeshStandardMaterial({ color: 0x161a1e, roughness: 0.85 });
+          box(stp, 0.48, 0.05, 0.34, alM, 0, 0.26, 0.16);
+          box(stp, 0.46, 0.015, 0.28, padM, 0, 0.29, 0.16);
+          box(stp, 0.48, 0.05, 0.34, alM, 0, 0.56, -0.14);
+          box(stp, 0.46, 0.015, 0.28, padM, 0, 0.59, -0.14);
+          box(stp, 0.04, 0.56, 0.04, alM, -0.22, 0.28, -0.28);
+          box(stp, 0.04, 0.56, 0.04, alM, 0.22, 0.28, -0.28);
+          box(stp, 0.04, 0.28, 0.04, alM, -0.22, 0.14, 0.3);
+          box(stp, 0.04, 0.28, 0.04, alM, 0.22, 0.14, 0.3);
+          box(stp, 0.03, 0.34, 0.03, alM, -0.22, 0.72, -0.26);
+          box(stp, 0.03, 0.34, 0.03, alM, 0.22, 0.72, -0.26);
+          box(stp, 0.48, 0.03, 0.03, alM, 0, 0.88, -0.26);
+          g.add(stp);
+
+          // 手前右脇：返却カート（スリム）＋左脇：丸スツール＋平積み新刊
+          var ct = new THREE.Group(); ct.position.set(0.84, 0, 2.85);
+          var cSteel = new THREE.MeshStandardMaterial({ color: 0x62707d, metalness: 0.55, roughness: 0.42 });
+          box(ct, 0.42, 0.04, 0.68, cSteel, 0, 0.12, 0);
+          box(ct, 0.42, 0.04, 0.68, cSteel, 0, 0.48, 0);
+          box(ct, 0.42, 0.04, 0.68, cSteel, 0, 0.82, 0);
+          [[-0.19,-0.32],[0.19,-0.32],[-0.19,0.32],[0.19,0.32]].forEach(function (p) { box(ct, 0.03, 0.86, 0.03, cSteel, p[0], 0.44, p[1]); });
+          box(ct, 0.22, 0.18, 0.14, new THREE.MeshStandardMaterial({ color: 0x2f5f8f }), -0.02, 0.59, -0.14, 0, 0.12, 0);
+          box(ct, 0.22, 0.18, 0.14, new THREE.MeshStandardMaterial({ color: 0xb08a38 }), 0.04, 0.59, 0.08, 0, -0.18, 0);
+          g.add(ct);
+          cyl(g, 0.17, 0.17, 0.05, 14, new THREE.MeshStandardMaterial({ color: 0x2a313a }), -0.84, 0.44, 3.15);
+          cyl(g, 0.025, 0.03, 0.42, 8, cSteel, -0.84, 0.22, 3.15);
+          cyl(g, 0.14, 0.16, 0.03, 12, cSteel, -0.84, 0.015, 3.15);
+          // 棚際の控えめな平積み新刊3冊
+          box(g, 0.22, 0.03, 0.3, new THREE.MeshStandardMaterial({ color: 0x8f3432 }), -1.0, 0.015, 2.05, 0, 0.1, 0);
+          box(g, 0.22, 0.03, 0.3, new THREE.MeshStandardMaterial({ color: 0xc2c8ce }), -0.99, 0.045, 2.04, 0, -0.08, 0);
+          box(g, 0.22, 0.03, 0.3, new THREE.MeshStandardMaterial({ color: 0x2c5680 }), -1.01, 0.075, 2.06, 0, 0.18, 0);
+
+          plane(g, 0.82, 1.06, new THREE.MeshStandardMaterial({ map: texPoster('コミックコーナー',['読んだ本は返却口へ','無断持ち出し禁止','長時間の立ち読み禁止','防犯カメラ録画中'], '#191d24', '#396894', '#587898'), roughness: 0.82 }), 0, 1.48, -5.96);
+
+          var sl = new THREE.PointLight(0x45a3ff, 1.05, 4.6, 1.8); sl.position.set(0.6, 1.35, 3.0); g.add(sl); regLight(ltList, sl, 0x45a3ff);
+
+          var tower = new THREE.Group();
+          var bkCols = [0xc2c8ce, 0x8f3432, 0x2c5680, 0xb08a38, 0xd8d0c0];
+          for (var i = 0; i < 9; i++) {
+            box(tower, 0.58 - i * 0.02, 0.22, 0.44, new THREE.MeshStandardMaterial({ color: bkCols[i % bkCols.length], roughness: 0.8 }), (i % 2 ? 0.04 : -0.04), 0.11 + i * 0.22, 0.6, 0, i * 0.22, 0);
+          }
+          box(tower, 0.36, 0.08, 0.26, new THREE.MeshStandardMaterial({ color: 0x9e3a38 }), 0.46, 0.04, 1.15, 0, 0.5, 0);
+          tower.visible = false; g.add(tower);
+
+          var person = makeFigure(g, -0.66, 0, -1.2, 0.35, 1.02);
+          person.rotation.z = -0.18;
+
+          var nvGroup = new THREE.Group();
+          var tTally = texNvTally();
+          nvPlane(nvGroup, 3.4, 1.5, tTally, -1.09, 1.38, 0.9, 0, Math.PI / 2, 0, 0.92);
+          nvPlane(nvGroup, 3.4, 1.5, tTally, 1.09, 1.38, -0.4, 0, -Math.PI / 2, 0, 0.92);
+          nvPlane(nvGroup, 1.5, 4.6, texNvFootprints(5, false), 0, 0.03, 1.2, -Math.PI / 2, 0, 0, 0.86);
+          var eyes = nvPlane(nvGroup, 1.6, 0.8, texNvEyes(), 0, 2.02, -1.4, 0, 0, 0, 0.96);
+          nvGroup.visible = false; g.add(nvGroup);
+
+          var dust = addDust(g, 2.4, 10.6, 2.8, 70, 404);
+          return {
+            group: g, fl: fl, dust: dust, rollOffset: 0, fovOffset: 0, nvActive: false,
+            setAnom: function (cat, on) {
+              if (cat === 'obj') tower.visible = on;
+              else if (cat === 'light') {
+                fl.forEach(function (f) { var hx = on ? 0xff1e30 : f.orig; f.c.setHex(hx); f.lt.color.setHex(hx); });
+                ltList.forEach(function (it) { it.obj.color.setHex(on ? 0xff1e30 : it.orig); });
+              } else if (cat === 'person') { person.visible = on; }
+              else if (cat === 'cam') { this.rollOffset = on ? -0.22 : 0; this.fovOffset = on ? -15 : 0; }
+              else if (cat === 'nv') { this.nvActive = on; nvGroup.visible = on && nvOn; }
+            },
+            syncNv: function (on) { nvGroup.visible = this.nvActive && on; },
+            animAnom: function (t, isNv) {
+              if (person.visible) person.rotation.z = -0.18 + Math.sin(t * 1.1) * 0.04;
+              if (this.nvActive && isNv) eyes.position.y = 2.02 + Math.sin(t * 2.4) * 0.05;
+            }
+          };
+        }
+
+        // ============================================================
+        // CAM-05 奥の廊下・非常口
+        // ============================================================
+        function buildExit() {
+          var g = new THREE.Group(), fl = [];
+          shell(g, 4.2, 12.5, 2.95,
+            new THREE.MeshStandardMaterial({ map: texGrid('#1f2428','#0d1012',3,7,41), roughness: 0.42 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#282e31','#1a2023',1,1,42), roughness: 0.9 }),
+            new THREE.MeshStandardMaterial({ map: texGrid('#1b1f25','#101318',2,6,43), roughness: 0.95 }));
+          g.add(new THREE.HemisphereLight(0x163826, 0x050806, 0.3));
+          addLamp(g, fl, 0, 2.95, 2.6, Math.PI / 2, 'broken', 0xd6ebe2, 0.85, 8.8);
+          addLamp(g, fl, 0, 2.95, -1.8, Math.PI / 2, 'dead', 0xa2b8ad, 0.18, 5.5);
+          addDetector(g, 0.65, 2.95, 0.6);
+
+          // 天井配管＆予備非常灯
+          var pipeM = new THREE.MeshStandardMaterial({ color: 0x454f52, metalness: 0.6, roughness: 0.42 });
+          cyl(g, 0.042, 0.042, 12.2, 8, pipeM, -1.45, 2.74, 0, Math.PI / 2, 0, 0);
+          cyl(g, 0.032, 0.032, 12.2, 8, pipeM, 1.45, 2.78, 0, Math.PI / 2, 0, 0);
+          cyl(g, 0.09, 0.09, 0.04, 12, new THREE.MeshStandardMaterial({ color: 0xb5bdb9 }), -0.78, 2.92, -1.6);
+          box(g, 0.02, 0.015, 0.02, new THREE.MeshBasicMaterial({ color: 0x2fd675 }), -0.78, 2.898, -1.56);
+
+          // 従業員ロッカー（3連扉・スリット・取っ手・ナンバープレート）
+          box(g, 0.48, 1.78, 1.8, new THREE.MeshStandardMaterial({ color: 0x2f3b3e, roughness: 0.62 }), -1.86, 0.89, -1.6);
+          var slitM = new THREE.MeshBasicMaterial({ color: 0x0b1012 });
+          var hndM = new THREE.MeshStandardMaterial({ color: 0x8d9ca0, metalness: 0.72, roughness: 0.35 });
+          for (var li = 0; li < 3; li++) {
+            var lz = -2.2 + li * 0.6;
+            box(g, 0.02, 1.68, 0.02, slitM, -1.615, 0.89, lz - 0.29);
+            for (var si = 0; si < 4; si++) {
+              box(g, 0.018, 0.018, 0.26, slitM, -1.614, 1.56 - si * 0.055, lz);
+              box(g, 0.018, 0.018, 0.26, slitM, -1.614, 0.28 - si * 0.048, lz);
+            }
+            box(g, 0.032, 0.14, 0.028, hndM, -1.605, 0.98, lz + 0.18);
+            plane(g, 0.12, 0.08, new THREE.MeshBasicMaterial({ map: texSign(String(li + 1),'','#182224','#bfd6d4','#4e686b',64,44) }), -1.61, 1.24, lz, 0, Math.PI / 2, 0);
+          }
+
+          // 右壁：配電盤（ブレーカーボックス）＋コンジット配管
+          var pnl = new THREE.Group(); pnl.position.set(2.01, 1.48, -0.35);
+          box(pnl, 0.18, 0.88, 0.64, new THREE.MeshStandardMaterial({ color: 0x525b60, metalness: 0.45, roughness: 0.48 }), 0, 0, 0);
+          box(pnl, 0.02, 0.8, 0.56, new THREE.MeshStandardMaterial({ color: 0x434b50, roughness: 0.55 }), -0.092, 0, 0);
+          box(pnl, 0.035, 0.12, 0.035, new THREE.MeshStandardMaterial({ color: 0x1a1e22 }), -0.105, 0.0, 0.2);
+          box(pnl, 0.015, 0.14, 0.16, new THREE.MeshBasicMaterial({ color: 0xd4a428 }), -0.106, 0.18, -0.04);
+          box(pnl, 0.015, 0.032, 0.032, new THREE.MeshBasicMaterial({ color: 0xd93838 }), -0.106, 0.31, -0.16);
+          box(pnl, 0.015, 0.032, 0.032, new THREE.MeshBasicMaterial({ color: 0x2fd675 }), -0.106, 0.31, -0.08);
+          g.add(pnl);
+          cyl(g, 0.018, 0.018, 1.0, 8, pipeM, 2.02, 2.42, -0.46);
+          cyl(g, 0.018, 0.018, 1.0, 8, pipeM, 2.02, 2.42, -0.24);
+          cyl(g, 0.018, 0.018, 1.05, 8, pipeM, 2.02, 0.52, -0.35);
+
+          // 清掃用具（業務用バケツ＆立て掛けモップ）
+          box(g, 0.32, 0.3, 0.36, new THREE.MeshStandardMaterial({ color: 0x265475, roughness: 0.5 }), 1.72, 0.15, 1.32);
+          box(g, 0.28, 0.04, 0.32, new THREE.MeshStandardMaterial({ color: 0x10181f }), 1.72, 0.305, 1.32);
+          cyl(g, 0.016, 0.016, 1.28, 8, new THREE.MeshStandardMaterial({ color: 0x8f7452 }), 1.82, 0.68, 1.06, 0.14, 0, -0.18);
+          box(g, 0.18, 0.08, 0.16, new THREE.MeshStandardMaterial({ color: 0x9ea39e, roughness: 0.95 }), 1.72, 0.05, 0.98);
+
+          // 注意ポスター
+          plane(g, 0.72, 0.96, new THREE.MeshStandardMaterial({ map: texPoster('関係者以外立入禁止',['防火扉の前は','荷物を置かない事','非常時は開放厳守','管理者：蒼月'], '#211616', '#9e282d', '#754444'), roughness: 0.8 }), 2.06, 1.54, -3.75, 0, -Math.PI / 2, 0);
+          plane(g, 0.66, 0.88, new THREE.MeshStandardMaterial({ map: texPoster('スタッフ連絡',['点検チェック済','消火器圧力：正常','裏口施錠確認必須'], '#141d24', '#2e658a', '#4d7894'), roughness: 0.8 }), -2.06, 1.48, 0.75, 0, Math.PI / 2, 0);
+
+          // 消火器（立体化）＋壁面赤プレート
+          var ext = makeExtinguisher();
+          ext.position.set(-1.68, 0, -3.5); g.add(ext);
+          plane(g, 0.24, 0.68, new THREE.MeshBasicMaterial({ map: texSign('消火器','FIRE EXT','#a61e22','#fff2f2','#f0d8d8',128,320) }), -2.06, 1.18, -3.5, 0, Math.PI / 2, 0);
+
+          var bm = new THREE.MeshStandardMaterial({ color: 0x6b5842 });
+          var normBoxes = new THREE.Group();
+          box(normBoxes, 0.56, 0.46, 0.56, bm, 1.55, 0.23, -2.0, 0, 0.15, 0);
+          box(normBoxes, 0.48, 0.38, 0.48, bm, 1.52, 0.65, -2.02, 0, -0.2, 0);
+          g.add(normBoxes);
+
+          var anomBoxes = new THREE.Group();
+          box(anomBoxes, 0.62, 0.5, 0.62, bm, 0.05, 0.25, -0.25, 0, 0.12, 0);
+          box(anomBoxes, 0.52, 0.44, 0.52, bm, 0.02, 0.72, -0.28, 0, -0.22, 0);
+          box(anomBoxes, 0.44, 0.38, 0.44, bm, 0.06, 1.13, -0.26, 0, 0.3, 0);
+          var fellExt = makeExtinguisher();
+          fellExt.position.set(-0.55, 0.088, 0.4); fellExt.rotation.z = Math.PI / 2; fellExt.rotation.y = 0.45; anomBoxes.add(fellExt);
+          anomBoxes.visible = false; g.add(anomBoxes);
+
+          // 床の黄色・黒ゼブラ警告ライン
+          plane(g, 3.9, 0.22, new THREE.MeshStandardMaterial({ map: texHazard(), roughness: 0.72 }), 0, 0.013, -5.65, -Math.PI / 2, 0, 0);
+
+          // 防火扉
+          plane(g, 1.48, 2.18, new THREE.MeshBasicMaterial({ color: 0x010202 }), 0, 1.09, -6.18);
+          box(g, 1.65, 2.28, 0.12, new THREE.MeshStandardMaterial({ color: 0x1a2122 }), 0, 1.14, -6.2);
+          var fireHinge = new THREE.Group(); fireHinge.position.set(-0.72, 0, -6.12);
+          box(fireHinge, 1.44, 2.16, 0.08, new THREE.MeshStandardMaterial({ color: 0x30393b }), 0.72, 1.08, 0);
+          box(fireHinge, 1.1, 0.06, 0.1, new THREE.MeshStandardMaterial({ color: 0x9aa8a4, metalness: 0.8 }), 0.72, 1.02, 0.08);
+          plane(fireHinge, 0.46, 0.18, new THREE.MeshBasicMaterial({ map: texSign('PUSH','非常時以外開放禁止','#1a2422','#d0dfd8','#7e948c',220,88) }), 0.72, 1.38, 0.045);
+          g.add(fireHinge);
+
+          var nvDoorGroup = new THREE.Group();
+          nvPlane(nvDoorGroup, 1.38, 1.98, texNvHandsText('開ケルナ', [[110, 74, 0.9, -0.25], [395, 76, 0.86, 0.25], [140, 210, 0.85, 0.1], [370, 216, 0.85, -0.15]], 512, 300), 0.72, 1.12, 0.11, 0, 0, 0, 0.95);
+          nvDoorGroup.visible = false; fireHinge.add(nvDoorGroup);
+
+          var nvHallGroup = new THREE.Group();
+          nvPlane(nvHallGroup, 2.3, 4.8, texNvFootprints(0, true), 0, 0.03, -1.2, -Math.PI / 2, 0, 0, 0.9);
+          var ghost = makeGhost(nvHallGroup, 0, 0, -3.55, 0, 1.12);
+          nvHallGroup.visible = false; g.add(nvHallGroup);
+
+          var exitTexGreen = texSign('非常口 EXIT','EMERGENCY','#09a84f','#ecfff3','#d4ffe3',512,160);
+          var exitTexRed = texSign('非常口 EXIT','WARNING','#b81422','#fff0f2','#ffb3ba',512,160);
+          box(g, 1.02, 0.38, 0.14, new THREE.MeshStandardMaterial({ color: 0x16241b }), 0, 2.52, -6.0);
+          var exitMat = new THREE.MeshBasicMaterial({ map: exitTexGreen });
+          plane(g, 0.94, 0.32, exitMat, 0, 2.52, -5.92);
+          var el = new THREE.PointLight(0x1ee870, 2.6, 11.5, 1.45); el.position.set(0, 2.25, -5.2); g.add(el);
+          var fg4 = floorGlow(g, 0, -3.8, 3.8, 4.8, 0x16e068, 0.46);
+
+          var person = makeFigure(g, 0, 0, -3.1, 0, 1.1);
+          var dust = addDust(g, 3.6, 11.2, 2.8, 76, 505);
+          return {
+            group: g, fl: fl, dust: dust, rollOffset: 0, fovOffset: 0, nvActive: false,
+            setAnom: function (cat, on) {
+              if (cat === 'obj') { anomBoxes.visible = on; normBoxes.visible = !on; ext.visible = !on; }
+              else if (cat === 'light') {
+                exitMat.map = on ? exitTexRed : exitTexGreen; exitMat.needsUpdate = true;
+                el.color.setHex(on ? 0xff1b2d : 0x1ee870);
+                fg4.color.setHex(on ? 0xff2838 : 0xffffff);
+                fl.forEach(function (f) { var hx = on ? 0xff2030 : f.orig; f.c.setHex(hx); f.lt.color.setHex(hx); });
+              } else if (cat === 'person') { person.visible = on; }
+              else if (cat === 'cam') { fireHinge.rotation.y = on ? -0.95 : 0; this.rollOffset = on ? 0.11 : 0; }
+              else if (cat === 'nv') { this.nvActive = on; nvDoorGroup.visible = on && nvOn; nvHallGroup.visible = on && nvOn; }
+            },
+            syncNv: function (on) { nvDoorGroup.visible = this.nvActive && on; nvHallGroup.visible = this.nvActive && on; },
+            animAnom: function (t, isNv) {
+              if (this.nvActive && isNv) ghost.position.z = -3.55 + Math.sin(t * 1.4) * 0.18;
+            }
+          };
+        }
+
+        [buildReception, buildBooths, buildDrinkBar, buildManga, buildExit].forEach(function (fn, i) {
+          var st = fn(), c = ROOMS[i];
+          var dx = c.l[0] - c.p[0], dy = c.l[1] - c.p[1], dz = c.l[2] - c.p[2];
+          st.yaw = Math.atan2(-dx, -dz);
+          st.pitch = Math.atan2(dy, Math.sqrt(dx * dx + dz * dz));
+          st.group.visible = i === 0;
+          scene.add(st.group);
+          roomStates.push(st);
+        });
+
+        var btnsWrap = document.getElementById('cam-buttons');
+        var hudCam = document.getElementById('hud-cam');
+        var hudPan = document.getElementById('hud-pan');
+        var hudClock = document.getElementById('hud-clock');
+        var shiftFill = document.getElementById('shift-fill');
+        var hudAnom = document.getElementById('hud-anom');
+        var hudFps = document.getElementById('hud-fps');
+        var repBtns = Array.prototype.slice.call(document.querySelectorAll('.rep-btn'));
+
+        var active = 0, targetPan = 0, curPan = 0;
+        var phase = 'boot';
+        var shiftSec = 0, nextEvent = 10, switchFlash = 0;
+        var activeAnoms = [], fake = null, plannedEvent = null, silenceHold = 0;
+        var lockTimer = 0, scanTimer = 0, scanCam = 0, scanCat = '';
+        var toastTimer = 0, resolvedCount = 0, nvResolved = 0, missCount = 0;
+        var failTimer = 0, lastWarnSec = -1, whisperCd = 0;
+        var nvOn = false, nvTemp = 0, nvLock = 0, nvOverheats = 0, nvActiveSec = 0, firstNvDone = false;
+        var codexTab = 'anom', resetArmed = 0;
+
+        var camBtns = ROOMS.map(function (c, i) {
+          var b = document.createElement('button');
+          b.type = 'button';
+          b.className = 'cam-btn' + (i === 0 ? ' active' : '');
+          b.innerHTML = '<span class="k">' + c.key + '</span><span style="display:flex;flex-direction:column;"><span class="cam-id" style="font-size:10px;color:var(--dim)">' + c.id + '</span><b>' + c.s + '</b></span>';
+          b.addEventListener('click', function () { if (lockTimer <= 0 && scanTimer <= 0 && phase === 'play') switchCam(i, true); });
+          btnsWrap.appendChild(b);
+          return b;
+        });
+
+        function countDiscovered() {
+          var ok = 0, seen = 0;
+          for (var r = 0; r < ROOMS.length; r++) {
+            for (var c = 0; c < CATS.length; c++) {
+              var e = saveData.seen[r + '_' + CATS[c]];
+              if (e && e.ok > 0) ok++;
+              if (e && (e.ok > 0 || e.miss > 0)) seen++;
+            }
+          }
+          return { ok: ok, seen: seen };
+        }
+        function countEndings() {
+          var n = 0;
+          ENDINGS.forEach(function (ed) { if (saveData.endings[ed.id]) n++; });
+          return n;
+        }
+        function updateBootMini() {
+          var dc = countDiscovered();
+          document.getElementById('boot-mini').innerHTML =
+            '<span>異変解消 <b>' + dc.ok + '/25</b></span>' +
+            '<span>ED <b>' + countEndings() + '/4</b></span>' +
+            '<span>クリア <b>' + saveData.clears + '回</b></span>' +
+            '<span>最高評価 <b>' + (saveData.bestRank || '-') + '</b></span>';
+        }
+        function markSeen(room, cat, resolved) {
+          var key = room + '_' + cat;
+          if (!saveData.seen[key]) saveData.seen[key] = { ok: 0, miss: 0 };
+          if (resolved) saveData.seen[key].ok++;
+          else saveData.seen[key].miss++;
+          persistSave(saveData);
+        }
+
+        function renderCodex() {
+          var dc = countDiscovered();
+          document.getElementById('cx-summary').innerHTML =
+            '<div class="cx-sum-box">解消済異変<b>' + dc.ok + ' / 25</b></div>' +
+            '<div class="cx-sum-box">到達ED<b>' + countEndings() + ' / 4</b></div>' +
+            '<div class="cx-sum-box">クリア回数<b>' + saveData.clears + ' 回</b></div>' +
+            '<div class="cx-sum-box">最高ランク<b>' + (saveData.bestRank || '-') + '</b></div>';
+          document.getElementById('tab-anom').classList.toggle('active', codexTab === 'anom');
+          document.getElementById('tab-end').classList.toggle('active', codexTab === 'end');
+
+          var body = document.getElementById('cx-body');
+          if (codexTab === 'anom') {
+            var html = '';
+            for (var r = 0; r < ROOMS.length; r++) {
+              html += '<div class="cx-room"><div class="cx-room-title">' + ROOMS[r].id + ' ' + ROOMS[r].n + '</div>';
+              for (var ci = 0; ci < CATS.length; ci++) {
+                var cat = CATS[ci];
+                var e = saveData.seen[r + '_' + cat];
+                var isOk = e && e.ok > 0;
+                var isSeen = e && e.miss > 0 && !isOk;
+                var cls = isOk ? 'found' : (isSeen ? 'seen' : '');
+                var title = (isOk || isSeen) ? ANOM_LABELS[r][cat] : (cat === 'nv' ? '？？？ （暗視スキャンで要確認）' : '？？？');
+                var status = isOk ? '<span class="cx-badge ok">解消 ' + e.ok + '回</span>' : (isSeen ? '<span class="cx-badge">遭遇済</span>' : '<span style="font-size:10px;color:var(--dim);">未確認</span>');
+                var nvTag = cat === 'nv' ? ' <span class="cx-badge nv">NV限定</span>' : '';
+                html += '<div class="cx-item ' + cls + '"><div><span style="color:var(--dim);margin-right:6px;">[' + CAT_LABEL[cat] + ']</span>' + title + nvTag + '</div>' + status + '</div>';
+              }
+              html += '</div>';
+            }
+            body.innerHTML = html;
+          } else {
+            body.innerHTML = ENDINGS.map(function (ed) {
+              var got = !!saveData.endings[ed.id];
+              return '<div class="cx-item ' + (got ? 'ed-got' : '') + '" style="flex-direction:column;align-items:flex-start;gap:4px;padding:10px;">' +
+                '<div style="display:flex;width:100%;justify-content:space-between;align-items:center;">' +
+                '<b style="color:' + (got ? '#eefaff' : 'var(--dim)') + ';">' + ed.code + ' ' + (got ? ed.title : '？？？') + '</b>' +
+                (got ? '<span class="cx-badge ok">到達済</span>' : '<span style="font-size:10px;color:var(--dim);">未到達</span>') +
+                '</div>' +
+                '<div style="font-size:10px;color:var(--dim);">条件：' + ed.cond + '</div>' +
+                (got ? '<div style="font-size:11px;color:#f0dfbc;border-left:2px solid var(--amber);padding-left:8px;margin-top:3px;line-height:1.55;">' + ed.memo + '</div>' : '') +
+                '</div>';
+            }).join('');
+          }
+        }
+        function openCodex() {
+          resetArmed = 0;
+          var rb = document.getElementById('codex-reset-btn');
+          rb.textContent = '記録を初期化'; rb.classList.remove('armed');
+          renderCodex();
+          codexEl.classList.remove('hidden');
+        }
+        function closeCodex() { codexEl.classList.add('hidden'); updateBootMini(); }
+
+        function showToast(msg, cls, dur) {
+          toastEl.textContent = msg; toastEl.className = 'show ' + (cls || '');
+          toastTimer = dur || 2.2;
+        }
+        function pad(n) { return String(Math.floor(n)).padStart(2, '0'); }
+        function formatGameTime(sec) {
+          var vm = Math.min(300, Math.floor((sec / SHIFT_SEC) * 300));
+          return 'AM ' + Math.floor(vm / 60) + ':' + pad(vm % 60);
+        }
+        function updateClockHands(sec) {
+          if (!clockHourHand || !clockMinHand) return;
+          var vm = Math.min(300, (sec / SHIFT_SEC) * 300);
+          clockHourHand.rotation.z = -((vm / 60) % 12) * (Math.PI / 6);
+          clockMinHand.rotation.z = -(vm % 60) * (Math.PI / 30);
+        }
+        function updateHudAnom() {
+          var n = activeAnoms.length;
+          if (n >= MAX_ANOM && failTimer > 0) {
+            hudAnom.textContent = n + ' / ' + MAX_ANOM + ' (' + failTimer.toFixed(1) + 's)';
+          } else {
+            hudAnom.textContent = n + ' / ' + MAX_ANOM;
+          }
+          hudAnom.className = n >= 4 ? 'anom-danger' : (n === 3 ? 'anom-warn' : 'anom-ok');
+          wrapEl.classList.toggle('danger-max', phase === 'play' && n >= MAX_ANOM && failTimer > 0);
+          if (failBannerEl) {
+            if (phase === 'play' && n >= MAX_ANOM && failTimer > 0) {
+              failBannerEl.textContent = '⚠ 異常限界 5/5 — 失敗まで ' + failTimer.toFixed(1) + ' 秒';
+              failBannerEl.classList.add('show');
+            } else {
+              failBannerEl.classList.remove('show');
+            }
+          }
+          Snd.setDanger(phase === 'play' && n >= 4);
+        }
+        function hasNvInActive() {
+          return activeAnoms.some(function (a) { return a.room === active && a.cat === 'nv'; });
+        }
+        var lastNvLabel = '';
+        function updateNvUi() {
+          var nvLabel = nvLock > 0 ? '過熱冷却中' : (nvOn ? '暗視スキャン ON' : '暗視スキャン OFF');
+          if (nvLabel !== lastNvLabel) {
+            nvBtn.innerHTML = '<span class="nk">N</span>' + nvLabel;
+            lastNvLabel = nvLabel;
+          }
+          nvBtn.classList.toggle('active', nvOn);
+          nvBtn.classList.toggle('hot', nvLock > 0);
+          nvBtn.classList.toggle('hint-glow', phase === 'play' && !nvOn && nvLock <= 0 && hasNvInActive());
+          nvBtn.disabled = phase !== 'play' || lockTimer > 0 || scanTimer > 0 || nvLock > 0;
+          nvFill.style.width = nvTemp.toFixed(1) + '%';
+          nvFill.style.background = (nvLock > 0 || nvTemp >= 78) ? '#ff4558' : (nvTemp >= 48 ? '#ffbe55' : '#69f0ae');
+          nvPct.textContent = nvLock > 0 ? nvLock.toFixed(1) + 's' : Math.round(nvTemp) + '%';
+        }
+        function syncAllNv() { roomStates.forEach(function (st) { st.syncNv(nvOn); }); }
+        function setNv(on, silent) {
+          if (on && (phase !== 'play' || lockTimer > 0 || scanTimer > 0 || nvLock > 0)) return;
+          if (nvOn === on) return;
+          nvOn = on;
+          wrapEl.classList.toggle('nv', nvOn);
+          syncAllNv();
+          if (!silent) Snd.nv(nvOn);
+          switchFlash = Math.max(switchFlash, 0.35);
+          updateNvUi();
+        }
+        function setControlsDisabled(dis) {
+          repBtns.forEach(function (b) { b.disabled = dis; });
+          camBtns.forEach(function (b) { b.disabled = dis; });
+          updateNvUi();
+        }
+        function resizeStatic() {
+          staticCv.width = Math.max(120, Math.floor(window.innerWidth / 5));
+          staticCv.height = Math.max(70, Math.floor(window.innerHeight / 5));
+        }
+        resizeStatic();
+
+        function applyCam(jitX, jitY) {
+          var c = ROOMS[active], st = roomStates[active];
+          camera.position.set(c.p[0] + (jitX || 0), c.p[1] + (jitY || 0), c.p[2]);
+          camera.rotation.set(st.pitch, st.yaw - curPan * c.pr, st.rollOffset);
+          var targetFov = c.fov + st.fovOffset;
+          if (Math.abs(camera.fov - targetFov) > 0.05) { camera.fov = targetFov; camera.updateProjectionMatrix(); }
+          var deg = curPan * c.pr * 180 / Math.PI;
+          hudPan.textContent = 'PAN ' + (deg >= 0 ? '+' : '') + deg.toFixed(1) + '° // CH-0' + (active + 1);
+        }
+
+        function switchCam(i, playSfx) {
+          if (i < 0 || i >= ROOMS.length) return;
+          var changed = i !== active;
+          active = i;
+          roomStates.forEach(function (st, idx) { st.group.visible = idx === i; });
+          camBtns.forEach(function (b, idx) { b.classList.toggle('active', idx === i); });
+          var c = ROOMS[i], st = roomStates[i];
+          camera.fov = c.fov + st.fovOffset; camera.updateProjectionMatrix();
+          scene.fog.color.setHex(c.fog);
+          scene.fog.density = c.fd * (nvOn ? 0.42 : 1);
+          scene.background.setHex(c.fog);
+          hudCam.textContent = c.id + ' ' + c.n;
+          st.syncNv(nvOn);
+          if (changed) {
+            switchFlash = 0.9;
+            if (playSfx) {
+              Snd.sw();
+              if (!nvOn && hasNvInActive()) Snd.nvHint();
+            }
+          }
+          updateNvUi();
+          applyCam();
+        }
+        switchCam(0, false);
+
+        function clearAllAnomalies() {
+          activeAnoms = []; fake = null; plannedEvent = null; silenceHold = 0; failTimer = 0; lastWarnSec = -1;
+          roomStates.forEach(function (st) {
+            CATS.forEach(function (cat) { st.setAnom(cat, false); });
+            st.rollOffset = 0; st.fovOffset = 0; st.syncNv(false);
+          });
+          updateHudAnom();
+        }
+
+        function startShift() {
+          Snd.init();
+          clearAllAnomalies();
+          nvOn = false; nvTemp = 0; nvLock = 0; nvOverheats = 0; nvActiveSec = 0; firstNvDone = false;
+          wrapEl.classList.remove('nv');
+          shiftSec = 0; nextEvent = 5.5; whisperCd = 0;
+          lockTimer = 0; scanTimer = 0; toastTimer = 0;
+          resolvedCount = 0; nvResolved = 0; missCount = 0;
+          phase = 'play';
+          bootEl.classList.add('hidden');
+          resEl.classList.add('hidden');
+          codexEl.classList.add('hidden');
+          setControlsDisabled(false);
+          switchCam(0, false);
+          updateClockHands(0);
+          switchFlash = 0.75;
+          Snd.sw(); Snd.setAmb(1.0, 0.7); Snd.setDanger(false);
+          updateNvUi();
+          showToast('夜勤監視を開始しました', 'ok', 2.0);
+        }
+
+        function finishGame(isClear) {
+          if (phase !== 'play') return;
+          phase = isClear ? 'clear' : 'over';
+          plannedEvent = null; silenceHold = 0;
+          wrapEl.classList.remove('danger-max'); if (failBannerEl) failBannerEl.classList.remove('show');
+          setNv(false, true);
+          setControlsDisabled(true);
+          Snd.setAmb(0.0, 0.2); Snd.setDanger(false); Snd.end(isClear);
+
+          var nvRatio = shiftSec > 0 ? nvActiveSec / shiftSec : 0;
+          var rank = 'F', ed;
+          if (!isClear) {
+            ed = ENDINGS[3]; rank = 'F';
+          } else {
+            if (missCount === 0 && nvOverheats === 0 && activeAnoms.length === 0) rank = 'S';
+            else if (missCount <= 1 && nvOverheats <= 1 && activeAnoms.length <= 1) rank = 'A';
+            else if (missCount <= 3 && activeAnoms.length <= 2) rank = 'B';
+            else rank = 'C';
+
+            if (missCount === 0 && activeAnoms.length === 0 && nvOverheats === 0 && nvResolved >= 1) ed = ENDINGS[0];
+            else if (nvOverheats >= 2 || nvRatio >= 0.40) ed = ENDINGS[2];
+            else ed = ENDINGS[1];
+
+            saveData.clears++;
+            if (!saveData.bestRank || (RANK_ORDER[rank] || 0) > (RANK_ORDER[saveData.bestRank] || 0)) {
+              saveData.bestRank = rank;
+            }
+          }
+          saveData.endings[ed.id] = true;
+          activeAnoms.forEach(function (a) { markSeen(a.room, a.cat, false); });
+          persistSave(saveData);
+          updateBootMini();
+
+          var card = document.getElementById('res-card');
+          card.className = 'card ' + ed.cls;
+          document.getElementById('res-sys').textContent = isClear ? 'SHIFT COMPLETE // AM 05:00' : 'SIGNAL LOST // OVERFLOW';
+          document.getElementById('res-title').textContent = isClear ? '夜勤完了' : '監視継続不能';
+          var rkEl = document.getElementById('res-rank');
+          rkEl.textContent = rank; rkEl.className = 'rank-badge rank-' + rank;
+          document.getElementById('res-ed-title').textContent = ed.code + ' ' + ed.title;
+          document.getElementById('res-ed-sub').textContent = ed.sub;
+          document.getElementById('res-memo').textContent = ed.memo;
+          document.getElementById('res-time').textContent = isClear ? 'AM 5:00' : formatGameTime(shiftSec);
+          document.getElementById('res-ok').textContent = resolvedCount + ' 件 (' + nvResolved + ')';
+          document.getElementById('res-miss').textContent = missCount + ' 回';
+          document.getElementById('res-oh').textContent = nvOverheats + ' 回 / ' + Math.round(nvRatio * 100) + '%';
+
+          var listEl = document.getElementById('res-list');
+          if (activeAnoms.length > 0) {
+            listEl.style.display = 'block';
+            listEl.innerHTML = '<b>未解消だった異変（' + activeAnoms.length + '件・図鑑に遭遇記録）：</b><br>' + activeAnoms.map(function (a) {
+              return '・' + ROOMS[a.room].id + ' ' + ROOMS[a.room].s + '：' + ANOM_LABELS[a.room][a.cat] + '（' + CAT_LABEL[a.cat] + '）';
+            }).join('<br>');
+          } else {
+            listEl.style.display = 'none';
+          }
+          resEl.classList.remove('hidden');
+        }
+
+        function planEvent() {
+          var free = [];
+          for (var r = 0; r < ROOMS.length; r++) {
+            var busy = activeAnoms.some(function (a) { return a.room === r; });
+            var blockFake = activeAnoms.length < 3 && fake && fake.room === r;
+            if (!busy && !blockFake) free.push(r);
+          }
+          if (!free.length) return null;
+          var room = free[Math.floor(Math.random() * free.length)];
+          var isFake = !fake && activeAnoms.length < 2 && Math.random() < 0.16;
+          if (isFake) {
+            var kinds = ['noise', 'flicker', 'jitter'];
+            return { room: room, isFake: true, kind: kinds[Math.floor(Math.random() * kinds.length)] };
+          }
+          var cat;
+          if (!firstNvDone && shiftSec > 16 && Math.random() < 0.55) cat = 'nv';
+          else cat = Math.random() < 0.28 ? 'nv' : ['obj', 'light', 'person', 'cam'][Math.floor(Math.random() * 4)];
+          return { room: room, isFake: false, cat: cat };
+        }
+
+        function spawnRealAnom(room, cat) {
+          if (fake && fake.room === room) fake = null;
+          if (cat === 'nv') firstNvDone = true;
+          activeAnoms.push({ room: room, cat: cat });
+          roomStates[room].setAnom(cat, true);
+          if (room === active) {
+            if (cat === 'nv' && !nvOn) Snd.nvHint();
+            else switchFlash = 0.72;
+            applyCam();
+          }
+        }
+
+        function triggerEvent() {
+          var ev = plannedEvent || planEvent();
+          plannedEvent = null;
+          if (!ev) { Snd.setAmb(1.0, 0.5); return; }
+          if (activeAnoms.some(function (a) { return a.room === ev.room; })) { Snd.setAmb(1.0, 0.5); return; }
+          if (ev.isFake) {
+            fake = { room: ev.room, kind: ev.kind, rem: 8 + Math.random() * 3 };
+            return;
+          }
+          spawnRealAnom(ev.room, ev.cat);
+
+          var burstChance = shiftSec > SHIFT_SEC * 0.45 ? 0.42 : 0.30;
+          if (activeAnoms.length <= 2 && Math.random() < burstChance) {
+            var extraFree = [];
+            for (var r = 0; r < ROOMS.length; r++) {
+              if (!activeAnoms.some(function (a) { return a.room === r; })) extraFree.push(r);
+            }
+            if (extraFree.length) {
+              var room2 = extraFree[Math.floor(Math.random() * extraFree.length)];
+              var cat2 = (!firstNvDone && shiftSec > 16 && Math.random() < 0.55)
+                ? 'nv'
+                : (Math.random() < 0.28 ? 'nv' : ['obj', 'light', 'person', 'cam'][Math.floor(Math.random() * 4)]);
+              spawnRealAnom(room2, cat2);
+            }
+          }
+
+          Snd.anom();
+          silenceHold = 1.6;
+          if (activeAnoms.length >= MAX_ANOM) {
+            if (failTimer <= 0) { failTimer = FAIL_COUNTDOWN; lastWarnSec = -1; }
+            showToast('危険：全カメラ異常（5/5）— 20秒以内に解消せよ', 'err', 3.4);
+          } else if (activeAnoms.length === 4) {
+            showToast('警告：異常 4/5 — あと1件でカウントダウン開始', 'warn', 2.8);
+          } else if (activeAnoms.length === 3) {
+            showToast('警告：未確認の異常が増加しています（3/5）', 'warn', 2.6);
+          }
+          updateHudAnom();
+          updateNvUi();
+        }
+
+        function report(cat) {
+          if (phase !== 'play' || lockTimer > 0 || scanTimer > 0) return;
+          scanTimer = 0.75; scanCam = active; scanCat = cat;
+          switchFlash = 0.55; Snd.scan();
+          showToast('照合中… ' + ROOMS[active].id + ' / ' + CAT_LABEL[cat], '', 0.8);
+          setControlsDisabled(true);
+        }
+
+        repBtns.forEach(function (b) { b.addEventListener('click', function () { report(b.getAttribute('data-cat')); }); });
+        nvBtn.addEventListener('click', function () { setNv(!nvOn, false); });
+        muteBtn.addEventListener('click', function () { Snd.toggleMute(); });
+        document.getElementById('start-btn').addEventListener('click', startShift);
+        document.getElementById('retry-btn').addEventListener('click', startShift);
+        document.getElementById('boot-codex-btn').addEventListener('click', openCodex);
+        document.getElementById('res-codex-btn').addEventListener('click', openCodex);
+        document.getElementById('codex-close-btn').addEventListener('click', closeCodex);
+        document.getElementById('codex-close-top').addEventListener('click', closeCodex);
+        document.getElementById('tab-anom').addEventListener('click', function () { codexTab = 'anom'; renderCodex(); });
+        document.getElementById('tab-end').addEventListener('click', function () { codexTab = 'end'; renderCodex(); });
+        document.getElementById('codex-reset-btn').addEventListener('click', function () {
+          var rb = document.getElementById('codex-reset-btn');
+          if (resetArmed > 0) {
+            saveData = emptySave(); persistSave(saveData);
+            resetArmed = 0; rb.textContent = '記録を初期化'; rb.classList.remove('armed');
+            renderCodex(); updateBootMini();
+          } else {
+            resetArmed = 4.0; rb.textContent = 'もう一度押すと全消去'; rb.classList.add('armed');
+          }
+        });
+
+        window.addEventListener('pointermove', function (e) {
+          if (e.pointerType !== 'touch') targetPan = Math.max(-1, Math.min(1, (e.clientX / window.innerWidth) * 2 - 1));
+        });
+        var touchX = null;
+        canvas.addEventListener('touchstart', function (e) { if (e.touches.length) touchX = e.touches[0].clientX; }, { passive: true });
+        canvas.addEventListener('touchmove', function (e) {
+          if (e.touches.length && touchX !== null) {
+            targetPan = Math.max(-1, Math.min(1, targetPan + (e.touches[0].clientX - touchX) / (window.innerWidth * 0.35)));
+            touchX = e.touches[0].clientX;
+          }
+        }, { passive: true });
+        canvas.addEventListener('touchend', function () { touchX = null; });
+
+        var ks = { l: false, r: false };
+        var catKeys = { q:'obj', Q:'obj', w:'light', W:'light', e:'person', E:'person', r:'cam', R:'cam', t:'nv', T:'nv' };
+        var catCodes = { KeyQ:'obj', KeyW:'light', KeyE:'person', KeyR:'cam', KeyT:'nv' };
+        var camCodes = { Digit1:0, Digit2:1, Digit3:2, Digit4:3, Digit5:4 };
+        window.addEventListener('keydown', function (e) {
+          if (e.code === 'KeyM' || e.key === 'm' || e.key === 'M') { Snd.toggleMute(); return; }
+          if (!codexEl.classList.contains('hidden')) {
+            if (e.key === 'Escape') closeCodex();
+            return;
+          }
+          if (phase === 'play') {
+            if (camCodes[e.code] !== undefined && lockTimer <= 0 && scanTimer <= 0) switchCam(camCodes[e.code], true);
+            else if (catCodes[e.code] || catKeys[e.key]) report(catCodes[e.code] || catKeys[e.key]);
+            else if (e.code === 'KeyN' || e.key === 'n' || e.key === 'N' || e.code === 'Space') { e.preventDefault(); setNv(!nvOn, false); }
+          } else if (phase === 'boot' && (e.key === 'Enter' || e.code === 'Space')) {
+            e.preventDefault(); startShift();
+          }
+          if (e.key === 'ArrowLeft' || e.code === 'KeyA') ks.l = true;
+          if (e.key === 'ArrowRight' || e.code === 'KeyD') ks.r = true;
+        });
+        window.addEventListener('keyup', function (e) {
+          if (e.key === 'ArrowLeft' || e.code === 'KeyA') ks.l = false;
+          if (e.key === 'ArrowRight' || e.code === 'KeyD') ks.r = false;
+        });
+        window.addEventListener('resize', function () {
+          camera.aspect = window.innerWidth / window.innerHeight;
+          camera.updateProjectionMatrix();
+          renderer.setSize(window.innerWidth, window.innerHeight);
+          resizeStatic();
+        });
+
+        updateClockHands(0);
+        updateBootMini();
+        updateNvUi();
+        statusEl.textContent = '3D準備完了（高密度内装・浮遊ホコリ・異変25種）';
+        statusEl.style.color = '#69f0ae';
+
+        var prev = performance.now(), fc = 0, ft = 0;
+        function flk(f, t, boost) {
+          var s = t + f.ph;
+          if (boost) return Math.sin(s * 34) * Math.sin(s * 17) > 0.1 ? 0.16 : 1.05;
+          if (f.mode === 'steady') return 0.96 + Math.sin(s * 2.5) * 0.03;
+          if (f.mode === 'subtle') return (0.9 + Math.sin(s * 4.2) * 0.06) * (Math.sin(s * 17.3) > 0.96 ? 0.5 : 1);
+          if (f.mode === 'dead') return (Math.sin(s * 2.1) > 0.93 && Math.sin(s * 31) > 0.1) ? 1.7 : 0.13;
+          return (Math.sin(s * 1.5) > 0.7 && Math.sin(s * 43) * Math.sin(s * 19.7) > 0.15) ? 0.18 : 0.93;
+        }
+
+        function loop(now) {
+          requestAnimationFrame(loop);
+          var dt = Math.min((now - prev) / 1000, 0.1); prev = now;
+          var t = now * 0.001;
+
+          fc++; ft += dt;
+          if (ft >= 0.5) { hudFps.textContent = Math.round(fc / ft) + ' FPS'; fc = 0; ft = 0; }
+
+          if (toastTimer > 0) {
+            toastTimer -= dt;
+            if (toastTimer <= 0) toastEl.classList.remove('show');
+          }
+          if (resetArmed > 0) {
+            resetArmed -= dt;
+            if (resetArmed <= 0) {
+              var rb = document.getElementById('codex-reset-btn');
+              rb.textContent = '記録を初期化'; rb.classList.remove('armed');
+            }
+          }
+
+          if (phase === 'play') {
+            shiftSec += dt;
+            if (nvOn) nvActiveSec += dt;
+            hudClock.textContent = formatGameTime(shiftSec);
+            shiftFill.style.width = Math.min(100, (shiftSec / SHIFT_SEC) * 100) + '%';
+            updateClockHands(shiftSec);
+            if (shiftSec >= SHIFT_SEC) finishGame(true);
+
+            if (nvLock > 0) {
+              nvLock = Math.max(0, nvLock - dt);
+              nvTemp = Math.max(0, nvTemp - dt * 18);
+              if (nvLock === 0) showToast('暗視スキャン再起動可能', 'ok', 1.4);
+            } else if (nvOn) {
+              nvTemp += dt * 18.5;
+              if (nvTemp >= 100) {
+                nvTemp = 100; nvOn = false; nvLock = 5.5; nvOverheats++;
+                wrapEl.classList.remove('nv'); syncAllNv();
+                switchFlash = 0.88; Snd.overheat();
+                showToast('暗視スキャン過熱 — 5.5秒間停止', 'err', 3.2);
+              }
+            } else {
+              nvTemp = Math.max(0, nvTemp - dt * 14.5);
+            }
+            updateNvUi();
+
+            if (whisperCd > 0) whisperCd -= dt;
+            if (activeAnoms.length < MAX_ANOM) {
+              nextEvent -= dt;
+              if (!plannedEvent && nextEvent <= 2.0 && phase === 'play') {
+                plannedEvent = planEvent();
+                if (plannedEvent && !plannedEvent.isFake) Snd.setAmb(0.0, 0.14);
+              }
+              if (nextEvent <= 0 && phase === 'play') {
+                triggerEvent();
+                var late = shiftSec > SHIFT_SEC * 0.55;
+                var base = activeAnoms.length >= 4 ? 7.5 : (activeAnoms.length >= 3 ? (late ? 6.2 : 8.0) : (late ? 4.8 : 6.8));
+                nextEvent = base + Math.random() * 3.0;
+              }
+            } else {
+              if (plannedEvent) { plannedEvent = null; Snd.setAmb(1.0, 0.5); }
+              if (phase === 'play') {
+                if (failTimer <= 0) failTimer = FAIL_COUNTDOWN;
+                failTimer = Math.max(0, failTimer - dt);
+                var curSec = Math.ceil(failTimer);
+                if (curSec !== lastWarnSec && curSec > 0 && curSec <= FAIL_COUNTDOWN) {
+                  lastWarnSec = curSec;
+                  if (curSec <= 5) Snd.warnBeep(true);
+                  else if (curSec % 2 === 0) Snd.warnBeep(false);
+                }
+                updateHudAnom();
+                if (failTimer <= 0) finishGame(false);
+              }
+            }
+            if (silenceHold > 0) {
+              silenceHold -= dt;
+              if (silenceHold <= 0 && phase === 'play') Snd.setAmb(1.0, 0.9);
+            }
+            if (fake) { fake.rem -= dt; if (fake.rem <= 0) fake = null; }
+            Snd.tickDanger(t);
+
+            if (scanTimer > 0) {
+              scanTimer -= dt;
+              if (scanTimer <= 0) {
+                var idx = -1;
+                for (var i = 0; i < activeAnoms.length; i++) {
+                  if (activeAnoms[i].room === scanCam && activeAnoms[i].cat === scanCat) { idx = i; break; }
+                }
+                if (idx >= 0) {
+                  var wasMax = activeAnoms.length >= MAX_ANOM;
+                  activeAnoms.splice(idx, 1);
+                  roomStates[scanCam].setAnom(scanCat, false);
+                  resolvedCount++;
+                  if (scanCat === 'nv') nvResolved++;
+                  markSeen(scanCam, scanCat, true);
+                  if (wasMax && activeAnoms.length < MAX_ANOM) {
+                    failTimer = 0; lastWarnSec = -1;
+                    nextEvent = Math.max(nextEvent, 6.5);
+                  }
+                  updateHudAnom();
+                  switchFlash = 0.9; Snd.ok();
+                  showToast((wasMax ? '限界回避！ ' : '') + (scanCat === 'nv' ? '暗視痕跡を解消（累計 ' : '異変を解消しました（累計 ') + resolvedCount + ' 件）', 'ok', 2.2);
+                  setControlsDisabled(false);
+                } else {
+                  missCount++; lockTimer = 4.0;
+                  setNv(false, true);
+                  switchFlash = 1.0; Snd.err();
+                  redFlashEl.style.opacity = '1';
+                  setTimeout(function () { redFlashEl.style.opacity = '0'; }, 240);
+                  var hasNvHere = activeAnoms.some(function (a) { return a.room === scanCam && a.cat === 'nv'; });
+                  var hasNormHere = activeAnoms.some(function (a) { return a.room === scanCam && a.cat !== 'nv'; });
+                  var tip = (hasNvHere && scanCat !== 'nv') ? ' ※発光痕跡は[T]暗視痕跡' : ((hasNormHere && scanCat === 'nv') ? ' ※通常異変はQ/W/E/R' : '');
+                  showToast('誤認報告 — ロック4.0秒' + tip, 'err', 3.9);
+                }
+              }
+            } else if (lockTimer > 0) {
+              lockTimer -= dt;
+              if (lockTimer <= 0) {
+                lockTimer = 0; setControlsDisabled(false);
+                showToast('システムロック解除', '', 1.2);
+              }
+            }
+          }
+
+          if (ks.l) targetPan = Math.max(-1, targetPan - dt * 1.4);
+          if (ks.r) targetPan = Math.min(1, targetPan + dt * 1.4);
+          curPan += (targetPan - curPan) * Math.min(1, dt * 6.5);
+
+          var fk = fake && fake.room === active ? fake.kind : '';
+          var jx = fk === 'jitter' ? (Math.random() - 0.5) * 0.05 : 0;
+          var jy = fk === 'jitter' ? (Math.random() - 0.5) * 0.04 : 0;
+          applyCam(jx, jy);
+
+          var targetFogD = ROOMS[active].fd * (nvOn ? 0.42 : 1);
+          scene.fog.density += (targetFogD - scene.fog.density) * Math.min(1, dt * 10);
+          var targetExp = nvOn ? 1.98 : 1.24;
+          renderer.toneMappingExposure += (targetExp - renderer.toneMappingExposure) * Math.min(1, dt * 10);
+          nvLight.position.copy(camera.position);
+          nvLight.intensity = nvOn ? 1.65 : 0;
+          nvAmb.intensity = nvOn ? 0.72 : 0;
+
+          var st = roomStates[active], minF = 1;
+          st.animAnom(t, nvOn);
+          allPersons.forEach(function (fg) {
+            var u = fg.userData;
+            var vis = isTrulyVisible(fg);
+            if (vis && !u.wasVis && phase === 'play' && whisperCd <= 0) {
+              Snd.whisper(); whisperCd = 8.0;
+            }
+            u.wasVis = vis;
+            if (!vis) return;
+            fg.getWorldPosition(_tmpWp);
+            var lookYaw = Math.atan2(camera.position.x - _tmpWp.x, camera.position.z - _tmpWp.z) - fg.rotation.y;
+            while (lookYaw > Math.PI) lookYaw -= Math.PI * 2;
+            while (lookYaw < -Math.PI) lookYaw += Math.PI * 2;
+            var clamped = Math.max(-1.15, Math.min(1.15, lookYaw));
+            u.headPivot.rotation.y += (clamped - u.headPivot.rotation.y) * Math.min(1, dt * 3.8);
+            u.snapTimer -= dt;
+            if (u.snapTimer <= 0) {
+              u.snapTimer = 0.7 + Math.random() * 2.1;
+              u.targetRoll = (Math.random() > 0.5 ? 1 : -1) * (0.28 + Math.random() * 0.42);
+            }
+            // カクッとした首の傾き＋微細な痙攣
+            u.headPivot.rotation.z += (u.targetRoll - u.headPivot.rotation.z) * Math.min(1, dt * 11);
+            u.headPivot.rotation.x = 0.08 + (Math.sin((t + u.ph) * 29) > 0.92 ? 0.14 : 0);
+            u.lArm.rotation.x = Math.sin(t * 0.7 + u.ph) * 0.05;
+            u.rArm.rotation.x = -Math.sin(t * 0.65 + u.ph) * 0.05;
+          });
+          allGhosts.forEach(function (fg) {
+            if (!isTrulyVisible(fg)) return;
+            var u = fg.userData;
+            fg.position.y = u.baseY + 0.05 + Math.sin(t * 2.4 + u.ph) * 0.05;
+            u.echo.position.x = Math.sin(t * 13 + u.ph) * 0.09;
+            u.echo.position.z = Math.cos(t * 9 + u.ph) * 0.04;
+            u.bodyM.opacity = 0.28 + Math.abs(Math.sin(t * 5.2 + u.ph)) * 0.24;
+          });
+          if (st.dust) {
+            st.dust.position.y = Math.sin(t * 0.32) * 0.1;
+            st.dust.position.x = Math.cos(t * 0.21) * 0.08;
+            st.dust.material.opacity = nvOn ? 0.58 : 0.34;
+          }
+          st.fl.forEach(function (f) {
+            var k = flk(f, t, fk === 'flicker');
+            f.lt.intensity = f.bi * k;
+            f.tMat.color.copy(f.c).multiplyScalar(Math.min(1.4, k));
+            if (f.mode === 'broken' || f.mode === 'dead' || fk === 'flicker') minF = Math.min(minF, k);
+          });
+          flickerEl.style.opacity = minF < 0.45 ? String((0.45 - minF) * 0.45) : '0';
+
+          var nvHintNoise = (phase === 'play' && !nvOn && hasNvInActive() && Math.sin(t * 2.5) > 0.72) ? 0.16 : 0;
+          var noiseAmt = Math.max(switchFlash, fk === 'noise' ? 0.34 : 0, lockTimer > 0 ? 0.25 : 0, nvOn ? 0.14 : 0, nvLock > 0 ? 0.16 : 0, nvHintNoise);
+          if (noiseAmt > 0.02) {
+            var w = staticCv.width, h = staticCv.height, img = sCtx.createImageData(w, h), d = img.data;
+            var greenBias = nvOn || (nvHintNoise > 0 && switchFlash < 0.05 && lockTimer <= 0 && !fk);
+            for (var p = 0; p < d.length; p += 4) {
+              var v = Math.random() > 0.5 ? 215 : 28;
+              d[p] = lockTimer > 0 ? v : (greenBias ? v * 0.35 : v * 0.85);
+              d[p + 1] = lockTimer > 0 ? v * 0.55 : v;
+              d[p + 2] = lockTimer > 0 ? v * 0.6 : (greenBias ? v * 0.5 : v);
+              d[p + 3] = 200;
+            }
+            sCtx.putImageData(img, 0, 0);
+            staticCv.style.opacity = String(Math.min(0.62, noiseAmt * 0.58));
+            switchFlash = Math.max(0, switchFlash - dt * 4.5);
+          } else {
+            staticCv.style.opacity = '0';
+          }
+          renderer.render(scene, camera);
+        }
+        requestAnimationFrame(loop);
+      } catch (err) {
+        showErr('初期化エラー: ' + (err && err.message ? err.message : String(err)));
+      }
+    })();
+  </script>
+</body>
+</html>
